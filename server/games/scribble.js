@@ -1,0 +1,219 @@
+const { SCRIBBLE_WORDS } = require('./words');
+const { shuffle, normalize, levenshtein, standings } = require('./util');
+
+const ROUNDS = 3;
+const CHOOSE_MS = 15_000;
+const DRAW_MS = 80_000;
+const REVEAL_MS = 5_000;
+const MAX_SEGMENTS = 30_000;
+
+const isConnected = (room, id) => !!room.player(id)?.connected;
+
+function mask(word, revealed) {
+  return [...word].map((ch, i) => (ch === ' ' || ch === '-' ? ch : revealed.has(i) ? ch : '_')).join('');
+}
+
+function startTurn(room, g) {
+  room.clearTimers();
+  // Advance to the next connected drawer, rolling over rounds.
+  while (true) {
+    if (g.turnIdx >= g.order.length) { g.round++; g.turnIdx = 0; }
+    if (g.round > ROUNDS || g.order.length === 0) return finish(room, g);
+    if (isConnected(room, g.order[g.turnIdx])) break;
+    g.turnIdx++;
+  }
+  g.turnId++;
+  g.drawer = g.order[g.turnIdx];
+  g.phase = 'choosing';
+  g.word = null;
+  g.strokes = [];
+  g.guessed = [];
+  g.revealed = new Set();
+  const fresh = SCRIBBLE_WORDS.filter((w) => !g.used.has(w));
+  g.choices = shuffle(fresh.length >= 3 ? fresh : SCRIBBLE_WORDS).slice(0, 3);
+  g.endsAt = Date.now() + CHOOSE_MS;
+  room.setTimer(() => chooseWord(room, g, g.choices[0]), CHOOSE_MS);
+  room.system(`✏️ ${room.name(g.drawer)} is choosing a word…`);
+  room.broadcast();
+}
+
+function chooseWord(room, g, word) {
+  room.clearTimers();
+  g.used.add(word);
+  g.word = word;
+  g.phase = 'drawing';
+  g.startedAt = Date.now();
+  g.endsAt = g.startedAt + DRAW_MS;
+  room.setTimer(() => endTurn(room, g, 'time'), DRAW_MS);
+
+  // Reveal up to ~40% of the letters as hints over the course of the turn.
+  const letterIdx = [...word].map((c, i) => (/[a-z0-9]/i.test(c) ? i : -1)).filter((i) => i >= 0);
+  const hints = word.length <= 3 ? 0 : Math.max(1, Math.floor(letterIdx.length * 0.4));
+  const order = shuffle(letterIdx);
+  for (let h = 1; h <= hints; h++) {
+    room.setTimer(() => {
+      g.revealed.add(order[h - 1]);
+      room.broadcast();
+    }, (DRAW_MS * h) / (hints + 1));
+  }
+  room.system(`🖌️ ${room.name(g.drawer)} is drawing now!`);
+  room.broadcast();
+}
+
+function endTurn(room, g, reason) {
+  if (g.phase !== 'drawing' && g.phase !== 'choosing') return;
+  room.clearTimers();
+  const word = g.word;
+  g.phase = 'reveal';
+  g.endsAt = Date.now() + REVEAL_MS;
+  g.lastWord = word;
+  if (word) {
+    const why = reason === 'all' ? 'Everyone guessed it!' : reason === 'left' ? 'The drawer left.' : 'Time’s up!';
+    room.system(`${why} The word was “${word}”.`, reason === 'all' ? 'good' : 'warn');
+  }
+  room.setTimer(() => { g.turnIdx++; startTurn(room, g); }, REVEAL_MS);
+  room.broadcast();
+}
+
+function finish(room, g) {
+  room.clearTimers();
+  g.phase = 'over';
+  g.results = standings(room);
+  room.system(`🏆 ${g.results[0]?.name ?? 'Nobody'} wins Scribble!`, 'good');
+  room.broadcast();
+}
+
+function checkAllGuessed(room, g) {
+  const guessers = room.connectedIds().filter((id) => id !== g.drawer);
+  if (guessers.length > 0 && guessers.every((id) => g.guessed.includes(id))) endTurn(room, g, 'all');
+}
+
+module.exports = {
+  title: 'Scribble',
+  minPlayers: 2,
+
+  create(room) {
+    return {
+      phase: 'starting', round: 1, turnIdx: 0, turnId: 0,
+      order: shuffle(room.connectedIds()), used: new Set(),
+      drawer: null, word: null, choices: [], strokes: [], guessed: [], revealed: new Set(),
+    };
+  },
+
+  start(room, g) { startTurn(room, g); },
+
+  join(room, g, pid) { if (!g.order.includes(pid)) g.order.push(pid); },
+
+  leave(room, g, pid) {
+    const i = g.order.indexOf(pid);
+    if (i !== -1) {
+      g.order.splice(i, 1);
+      if (i < g.turnIdx) g.turnIdx--;
+    }
+    if (pid === g.drawer && g.phase === 'drawing') {
+      g.turnIdx--; // the drawer's slot is gone; endTurn advances to whoever is next
+      endTurn(room, g, 'left');
+    } else if (pid === g.drawer && g.phase === 'choosing') {
+      startTurn(room, g); // turnIdx already points at the next player
+    } else if (g.phase === 'drawing') {
+      checkAllGuessed(room, g);
+    }
+  },
+
+  // Chat doubles as guessing. Returns true when the message was handled here.
+  chat(room, g, pid, text) {
+    if (g.phase !== 'drawing') return false;
+    const p = room.player(pid);
+    const insiders = [g.drawer, ...g.guessed];
+    if (pid === g.drawer || g.guessed.includes(pid)) {
+      // People who know the word can only talk among themselves.
+      room.chat({ from: pid, name: p.name, color: p.color, text, secret: true }, insiders);
+      return true;
+    }
+    const guess = normalize(text);
+    const answer = normalize(g.word);
+    if (guess === answer) {
+      const total = g.endsAt - g.startedAt;
+      const left = Math.max(0, g.endsAt - Date.now());
+      const pts = 50 + Math.round(250 * (left / total)) + Math.max(0, 100 - g.guessed.length * 25);
+      room.addScore(pid, pts);
+      room.addScore(g.drawer, 40);
+      g.guessed.push(pid);
+      room.system(`✅ ${p.name} guessed the word! (+${pts})`, 'good');
+      room.broadcast();
+      checkAllGuessed(room, g);
+      return true;
+    }
+    room.chat({ from: pid, name: p.name, color: p.color, text });
+    if (answer.length > 3 && levenshtein(guess, answer) === 1) room.system(`“${text}” is very close!`, 'warn', [pid]);
+    return true;
+  },
+
+  action(room, g, pid, data, socket) {
+    switch (data.type) {
+      case 'choose': {
+        if (pid !== g.drawer || g.phase !== 'choosing') return;
+        const word = g.choices[Number(data.index)];
+        if (word) chooseWord(room, g, word);
+        return;
+      }
+      case 'seg': {
+        if (pid !== g.drawer || g.phase !== 'drawing' || g.strokes.length >= MAX_SEGMENTS) return;
+        const nums = [data.x0, data.y0, data.x1, data.y1].map(Number);
+        if (nums.some((n) => !Number.isFinite(n) || n < -0.1 || n > 1.1)) return;
+        const seg = {
+          type: 'seg', x0: nums[0], y0: nums[1], x1: nums[2], y1: nums[3],
+          c: /^#[0-9a-f]{6}$/i.test(data.c) ? data.c : '#000000',
+          s: Math.min(60, Math.max(1, Number(data.s) || 4)),
+          id: Number(data.id) || 0,
+        };
+        g.strokes.push(seg);
+        socket.to(room.code).emit('draw', seg);
+        return;
+      }
+      case 'fill': {
+        if (pid !== g.drawer || g.phase !== 'drawing') return;
+        const op = {
+          type: 'fill', x: Number(data.x), y: Number(data.y),
+          c: /^#[0-9a-f]{6}$/i.test(data.c) ? data.c : '#000000', id: Number(data.id) || 0,
+        };
+        if (![op.x, op.y].every((n) => Number.isFinite(n) && n >= 0 && n <= 1)) return;
+        g.strokes.push(op);
+        socket.to(room.code).emit('draw', op);
+        return;
+      }
+      case 'undo': {
+        if (pid !== g.drawer || g.phase !== 'drawing' || !g.strokes.length) return;
+        const last = g.strokes[g.strokes.length - 1].id;
+        g.strokes = g.strokes.filter((s) => s.id !== last);
+        room.emitAll('draw', { type: 'sync', strokes: g.strokes });
+        return;
+      }
+      case 'clear': {
+        if (pid !== g.drawer || g.phase !== 'drawing') return;
+        g.strokes = [];
+        room.emitAll('draw', { type: 'sync', strokes: [] });
+        return;
+      }
+      case 'sync':
+        socket.emit('draw', { type: 'sync', strokes: g.strokes });
+    }
+  },
+
+  view(room, g, pid) {
+    const knows = pid === g.drawer || g.guessed.includes(pid) || g.phase === 'reveal';
+    return {
+      phase: g.phase,
+      round: Math.min(g.round, ROUNDS),
+      rounds: ROUNDS,
+      turnId: g.turnId,
+      drawer: g.drawer,
+      choices: pid === g.drawer && g.phase === 'choosing' ? g.choices : null,
+      word: g.phase === 'reveal' ? g.lastWord : g.word ? (knows ? g.word : mask(g.word, g.revealed)) : null,
+      knows,
+      guessed: g.guessed,
+      endsAt: g.endsAt,
+      results: g.results || null,
+    };
+  },
+};

@@ -73,36 +73,64 @@
       const urlCode = new URLSearchParams(location.search).get('room');
       if (urlCode) codeInput.value = urlCode.toUpperCase();
 
-      this.socket = io();
+      const NO_SERVER = 'Can’t reach the game server. This site only works when the Node server is running '
+        + '(<code>npm start</code>, or a host like Render/Railway). Static hosts such as GitHub Pages, Netlify or Vercel, '
+        + 'or opening index.html directly, won’t work. See the README.';
+      const showError = (msg, html) => { const e = $('#homeError'); e[html ? 'innerHTML' : 'textContent'] = msg; };
+      const status = (t) => { $('#connStatus').textContent = t; };
+
+      if (typeof io !== 'function') {
+        // The Socket.IO client is served by our own server, so its absence means no server.
+        const fail = () => showError(NO_SERVER, true);
+        $('#createBtn').onclick = fail;
+        $('#joinBtn').onclick = fail;
+        fail();
+        status('🔴 Offline');
+        return;
+      }
+
+      this.socket = io({ reconnectionDelayMax: 3000 });
       const s = this.socket;
+      status('🟡 Connecting to server…');
+      s.on('connect', () => { status('🟢 Connected'); if ($('#homeError').innerHTML.includes('game server')) showError(''); });
+      s.on('disconnect', () => status('🟡 Reconnecting…'));
+      s.on('connect_error', () => { status('🔴 Can’t reach server — retrying…'); if (!this.state) showError(NO_SERVER, true); });
+
+      // Emit with an acknowledgement, and tell the user instead of hanging if nothing answers.
+      const request = (ev, data, cb) => {
+        if (!s.connected) { showError(NO_SERVER, true); return; }
+        showError('Connecting…');
+        s.timeout(8000).emit(ev, data, (err, res) => cb(err ? { error: 'The server didn’t respond — please try again.' } : res));
+      };
 
       const getName = () => {
         const n = nameInput.value.trim();
-        if (!n) { $('#homeError').textContent = 'Pick a name first'; nameInput.focus(); return null; }
+        if (!n) { showError('Pick a name first'); nameInput.focus(); return null; }
         store.set('gwf-name', n, true);
         return n;
       };
       const enter = (res) => {
-        if (res?.error) { $('#homeError').textContent = res.error; return; }
-        $('#homeError').textContent = '';
+        if (res?.error) { showError(res.error); return; }
+        showError('');
         store.set('gwf-room', res.code);
         history.replaceState(null, '', `?room=${res.code}`);
         $('#home').classList.add('hidden');
         $('#room').classList.remove('hidden');
         $('#chatLog').innerHTML = '';
       };
-      $('#createBtn').onclick = () => { const name = getName(); if (name) s.emit('room:create', { name, pid }, enter); };
+      $('#createBtn').onclick = () => { const name = getName(); if (name) request('room:create', { name, pid }, enter); };
       const join = () => {
         const name = getName();
         const code = codeInput.value.trim().toUpperCase();
         if (!name) return;
-        if (code.length !== 4) { $('#homeError').textContent = 'Enter the 4-letter room code'; return; }
-        s.emit('room:join', { code, name, pid }, enter);
+        if (code.length !== 4) { showError('Enter the 4-letter room code'); return; }
+        request('room:join', { code, name, pid }, enter);
       };
       $('#joinBtn').onclick = join;
       codeInput.addEventListener('keydown', (e) => e.key === 'Enter' && join());
       nameInput.addEventListener('keydown', (e) => e.key === 'Enter' && (codeInput.value.trim() ? join() : $('#createBtn').click()));
-      if (urlCode && nameInput.value) setTimeout(join, 0);
+      // Arriving via an invite link with a saved name: join as soon as we're connected.
+      if (urlCode && nameInput.value) s.once('connect', join);
       else (nameInput.value ? codeInput : nameInput).focus();
 
       // Auto-rejoin after a dropped connection or page refresh.
@@ -113,7 +141,7 @@
       });
 
       $('#copyLink').onclick = async () => {
-        const url = `${location.origin}/?room=${this.state.code}`;
+        const url = `${location.origin}${location.pathname}?room=${this.state.code}`;
         try { await navigator.clipboard.writeText(url); this.toast('Invite link copied!'); } catch { prompt('Copy this link:', url); }
       };
       $('#leaveBtn').onclick = () => { s.emit('room:leave'); this.leaveToHome(); };
@@ -136,7 +164,7 @@
       this.unmountGame();
       this.state = null;
       store.set('gwf-room', '');
-      history.replaceState(null, '', '/');
+      history.replaceState(null, '', location.pathname);
       $('#room').classList.add('hidden');
       $('#home').classList.remove('hidden');
       $('#homeError').textContent = err || '';
@@ -217,7 +245,7 @@
     renderLobby(stage) {
       const n = this.state.players.filter((p) => p.connected).length;
       const host = this.isHost();
-      const url = `${location.origin}/?room=${this.state.code}`;
+      const url = `${location.origin}${location.pathname}?room=${this.state.code}`;
       stage.innerHTML = `<div class="lobby">
         <h3>${host ? 'Pick a game' : 'Lobby'}</h3>
         <p>${host ? 'You’re the host — choose what to play.' : `Waiting for ${this.pname(this.state.hostId)} to pick a game…`}</p>

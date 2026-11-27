@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Games with Friends</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>" />
-  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <!-- Home: pick a name, create or join a room -->
@@ -24,6 +24,7 @@
         <button id="joinBtn" class="btn">Join</button>
       </div>
       <p id="homeError" class="error" role="alert"></p>
+      <p id="connStatus" class="conn"></p>
       <div class="game-strip">
         <span title="Scribble">✏️</span><span title="Imposter">🕵️</span><span title="Tic-Tac-Toe">❌</span><span title="Connect Four">🔴</span><span title="RPS Showdown">✊</span>
       </div>
@@ -64,12 +65,12 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="/socket.io/socket.io.js"></script>
-  <script src="/js/app.js"></script>
-  <script src="/js/games/scribble.js"></script>
-  <script src="/js/games/imposter.js"></script>
-  <script src="/js/games/duel.js"></script>
-  <script src="/js/games/rps.js"></script>
+  <script src="socket.io/socket.io.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/games/scribble.js"></script>
+  <script src="js/games/imposter.js"></script>
+  <script src="js/games/duel.js"></script>
+  <script src="js/games/rps.js"></script>
   <script>App.boot();</script>
 </body>
 </html>

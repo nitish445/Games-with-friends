@@ -25,11 +25,15 @@ Open http://localhost:3000. To play with friends on the same Wi-Fi, share `http:
 
 ## Play online with friends anywhere
 
-It's a plain Node.js app (Express + Socket.IO), so any host that runs Node and supports WebSockets will work:
+> ⚠️ This needs a **running Node.js server**: it keeps the rooms and relays moves in real time.
+> Opening `public/index.html` directly, or hosting the `public/` folder on GitHub Pages, Netlify or Vercel,
+> shows the landing page, but **Create/Join won't work**. The page will tell you it can't reach the game server.
 
-- **Render**: New → Web Service → connect this repo. Build command `npm install`, start command `npm start`.
-- **Railway / Fly.io / Heroku**: deploy as-is. The app reads `PORT` from the environment.
-- **Quick share from your machine**: run `npm start`, then `npx localtunnel --port 3000` or `cloudflared tunnel --url http://localhost:3000`, and send the URL to your friends.
+**Easiest: Render (free).** Push this repo to GitHub, then go to [dashboard.render.com](https://dashboard.render.com) → **New → Blueprint** → pick this repo. It reads `render.yaml` and deploys automatically. Share the `https://….onrender.com` URL with friends. (Free instances sleep when idle; the first visit can take ~30s to wake up.)
+
+Other options:
+- **Railway / Fly.io / Heroku**: deploy as-is (`npm install`, `npm start`). The app reads `PORT` from the environment.
+- **Quick share from your own computer**: run `npm start`, then in a second terminal `npx localtunnel --port 3000` (or `cloudflared tunnel --url http://localhost:3000`) and send friends the URL it prints.
 
 Rooms live in memory, so restarting the server clears them.
 

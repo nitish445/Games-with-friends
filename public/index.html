@@ -36,6 +36,7 @@
       <div class="game-strip" title="11 games">
         <span title="Scribble">✏️</span><span title="Imposter">🕵️</span><span title="Tic-Tac-Toe">❌</span><span title="Connect Four">🔴</span><span title="RPS Showdown">✊</span><span title="Trivia">🧠</span><span title="Typing Race">⌨️</span><span title="Reflex">⚡</span><span title="Dots &amp; Boxes">🟦</span><span title="Memory Match">🃏</span><span title="Dumb Charades">🎭</span><span title="Truth or Dare">🍾</span><span title="Mafia">🔪</span><span title="Color Clash">🌈</span><span title="Snakes &amp; Ladders">🐍</span><span title="Never Have I Ever">🙋</span>
       </div>
+      <p class="credit">Created and developed by <b>Nitish Kumar</b></p>
     </div>
   </main>
 
@@ -91,7 +92,9 @@
   <div id="toast" class="toast"></div>
   <div id="sheet" class="sheet hidden"></div>
 
-  <!-- Present only when the Node server is running; on static hosting (Vercel) the app uses peer-to-peer mode. -->
+  <!-- config.js: optional game server / relay settings (written at build time). -->
+  <script src="js/config.js"></script>
+  <!-- Present only when this page is served by the Node server; otherwise the app uses GAME_SERVER_URL or peer-to-peer. -->
   <script src="socket.io/socket.io.js"></script>
   <script src="js/p2p.bundle.js"></script>
   <script src="js/sfx.js"></script>

@@ -200,7 +200,9 @@
       // Two ways to play:
       //  - "server": the Node server (npm start / Render / Railway) serves the Socket.IO client.
       //  - "p2p": static hosting (Vercel etc.). The room creator's tab runs the game, friends connect over WebRTC.
-      this.mode = typeof io === 'function' ? 'server' : window.Net ? 'p2p' : 'none';
+      // A separate game server (GAME_SERVER_URL) works on any network, so it wins when configured.
+      const remote = window.GWF_CONFIG?.server;
+      this.mode = typeof io === 'function' || (remote && window.Net?.io) ? 'server' : window.Net ? 'p2p' : 'none';
       if (this.mode === 'none') {
         showError('Couldn’t load the game files. Please refresh the page.');
         return;
@@ -227,11 +229,15 @@
       };
 
       if (this.mode === 'server') {
-        this.socket = io({ reconnectionDelayMax: 3000 });
+        const opts = { reconnectionDelayMax: 3000 };
+        this.socket = typeof io === 'function' ? io(opts) : Net.io(remote, opts);
         this.attach(this.socket);
         status('🟡 Connecting to server…');
-        this.socket.on('connect', () => status('🟢 Connected'));
-        this.socket.on('connect_error', () => status('🔴 Can’t reach the server, retrying…'));
+        // Free servers (e.g. Render) sleep when idle and take ~30–60s to wake up.
+        const started = Date.now();
+        const slow = setTimeout(() => { if (!this.socket.connected) status('🟡 Waking up the game server… this can take up to a minute the first time.'); }, 4000);
+        this.socket.on('connect', () => { clearTimeout(slow); status('🟢 Connected'); });
+        this.socket.on('connect_error', () => { if (Date.now() - started > 90000) status('🔴 Can’t reach the game server, retrying…'); });
       } else {
         status('🌐 Peer-to-peer mode: the room runs in the creator’s browser');
       }
@@ -255,7 +261,7 @@
             this.socket = socket;
             this.attach(socket);
             wanted = code;
-          } else if (!this.socket.connected) {
+          } else if (!(await this.waitForServer(showError))) {
             throw new Error('Can’t reach the game server right now. Please try again in a moment.');
           }
           const res = await request(this.socket, 'room:create', { name, pid, code: wanted });
@@ -279,7 +285,7 @@
             this.dropP2P();
             this.socket = await Net.joinHost(code);
             this.attach(this.socket);
-          } else if (!this.socket.connected) {
+          } else if (!(await this.waitForServer(showError))) {
             throw new Error('Can’t reach the game server right now. Please try again in a moment.');
           }
           const res = await request(this.socket, 'room:join', { code, name, pid });
@@ -427,6 +433,17 @@
         if (s !== this.socket) return;
         this.dropP2P();
         this.leaveToHome('Lost connection to the host. They may have closed the room.');
+      });
+    },
+
+    // Resolves true once connected (waiting up to ~75s for a sleeping server to wake up).
+    waitForServer(showError) {
+      if (this.socket.connected) return Promise.resolve(true);
+      showError('Waking up the game server… (up to a minute the first time)');
+      return new Promise((resolve) => {
+        const t = setTimeout(() => { this.socket.off('connect', ok); resolve(false); }, 75000);
+        const ok = () => { clearTimeout(t); resolve(true); };
+        this.socket.once('connect', ok);
       });
     },
 
@@ -581,6 +598,7 @@
             <span class="gd">${g.desc}</span>
             <span class="gp">${n < g.min ? `Needs ${g.min}+ players` : host ? `${this.touch ? 'Tap' : 'Click'} to ${g.settings ? 'set up' : 'start'} ▶` : `${g.min}+ players`}</span>
           </button>`).join('')}</div>`).join('')}
+        <p class="credit">Created and developed by <b>Nitish Kumar</b></p>
       </div>`;
       stage.querySelectorAll('.game-card').forEach((b) => (b.onclick = () => this.openSettings(b.dataset.type)));
     },

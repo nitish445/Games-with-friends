@@ -7,6 +7,7 @@
  * Socket.IO API that server/rooms.js and public/js/app.js use, so the game code is shared unchanged.
  */
 const { Peer } = require('peerjs');
+const { io: ioClient } = require('socket.io-client');
 const { RoomManager } = require('../server/rooms');
 
 const PREFIX = 'gwf-games-v1-';
@@ -16,9 +17,23 @@ const PING_MS = 3000;
 const DEAD_MS = 12000; // no message for this long = connection is gone
 const clone = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
 
+// ICE servers help browsers find a path to each other through home routers and firewalls.
+// PeerJS's defaults (Google STUN + PeerJS's free TURN relay) plus Cloudflare STUN, plus any TURN relay
+// the site owner configured (window.GWF_CONFIG.turn, written at build time from env vars).
+function iceServers() {
+  const list = [
+    { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+    { urls: 'stun:stun.cloudflare.com:3478' },
+    { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+  ];
+  const turn = window.GWF_CONFIG?.turn;
+  if (turn?.urls?.length) list.unshift({ urls: turn.urls, username: turn.username, credential: turn.credential });
+  return list;
+}
+
 // Optional self-hosted PeerJS broker: ?peerHost=host:port or window.GWF_PEER_HOST.
 function peerOptions() {
-  const opts = { debug: 0 };
+  const opts = { debug: 0, config: { iceServers: iceServers(), sdpSemantics: 'unified-plan' } };
   const custom = new URLSearchParams(location.search).get('peerHost') || window.GWF_PEER_HOST;
   if (custom) {
     const [host, port] = custom.split(':');
@@ -206,7 +221,7 @@ async function joinHost(code) {
     const cleanup = () => { clearTimeout(t); peer.off('error', onErr); };
     const fail = (msg) => { cleanup(); c.close(); reject(new Error(msg)); };
     const onErr = (e) => { if (e.type === 'peer-unavailable') fail('Room not found. Check the code, and make sure the host still has the game open.'); };
-    const t = setTimeout(() => fail('Couldn’t connect to the host. Their network may be blocking it, so try again or use a different network.'), 15000);
+    const t = setTimeout(() => fail('Couldn’t connect to the host. Some Wi-Fi networks block direct connections: try mobile data or another Wi-Fi, or ask the site owner to switch on the game server (see README).'), 15000);
     peer.on('error', onErr);
     c.on('open', () => {
       cleanup();
@@ -245,4 +260,4 @@ async function joinHost(code) {
 }
 
 // Peer + options are also used by the voice/video call module (in both server and peer-to-peer modes).
-window.Net = { startHost, joinHost, Peer, peerOptions };
+window.Net = { startHost, joinHost, Peer, peerOptions, io: ioClient };

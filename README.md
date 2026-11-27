@@ -73,6 +73,26 @@ Things to know in peer-to-peer mode:
 - **The host must keep their tab open.** Closing or refreshing it ends the room (you'll get a warning first). Guests can refresh freely and keep their score.
 - On a few strict networks (some offices, schools or mobile carriers), direct connections can be blocked. If a friend can't join, try another network such as Wi-Fi instead of mobile data, or let someone else host.
 
+## Friends can't connect on some Wi-Fi? (fix)
+
+By default the Vercel site connects players' browsers **directly to each other**. Some networks block that
+(office/college/hostel Wi-Fi, some routers and mobile carriers), so a friend may fail to join or get disconnected.
+The fix is to run the game server for free and point the Vercel site at it. All game traffic then goes over normal
+HTTPS/WebSockets, which works on virtually every network, and nobody has to keep their tab open as "host".
+
+1. **Deploy the game server on Render (free):** [dashboard.render.com](https://dashboard.render.com) → **New → Blueprint** → pick this repo.
+   It uses `render.yaml`. Copy the URL it gives you, e.g. `https://games-with-friends.onrender.com`.
+2. **Tell the Vercel site about it:** Vercel → your project → **Settings → Environment Variables** → add
+   `GAME_SERVER_URL` = that URL (no trailing slash) → **Redeploy**.
+3. Done. The home page shows "🟢 Connected". Free Render servers sleep when idle; the first visit after a while shows
+   "Waking up the game server…" for up to a minute, then everything works.
+
+**Voice/video calls on very strict networks** still connect browser-to-browser. They use public relay (TURN) servers
+by default; for the best reliability, add your own TURN relay (several providers have free tiers) in Vercel as
+`TURN_URLS` (comma-separated, e.g. `turns:relay.example.com:443?transport=tcp`), `TURN_USERNAME` and `TURN_CREDENTIAL`, then redeploy.
+
+Optional on the Render server: `ALLOWED_ORIGINS=https://your-site.vercel.app` to only accept your site.
+
 ## Other ways to run it
 
 The same app also runs as a classic server (Express + Socket.IO), where rooms live on the server and nobody has to stay "host":
@@ -125,3 +145,7 @@ test/smoke.js
 3. Create `public/js/games/<name>.js` calling `App.registerGame('<name>', { mount(el, app), update(gameView) })`, add its `<script>` tag to `index.html`, and add it to the `GAMES` list in `public/js/app.js` (with an optional `settings` array for the setup sheet).
 
 `view()` returns per-player state, so secret info (the Scribble word, the Imposter's identity) never reaches clients that shouldn't see it.
+
+---
+
+Created and developed by **Nitish Kumar**.

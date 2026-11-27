@@ -16,6 +16,10 @@ Real-time party games you play in the browser with friends. Create a room, share
 | 🎵 **Antakshari** | 2–12 | Sing a song starting with the given letter (on your call), type its first line, and everyone votes 👍/👎. The next singer gets its last letter. |
 | 🤥 **Fake Answers** | 3–12 | Write a believable fake answer to a weird-but-true question, then spot the real one. +3 for finding the truth, +2 for every friend you fool. |
 | 🔤 **Word Chain** | 2–12 | Say a word starting with the last letter of the previous one before the fuse burns out. The others can veto non-words (so Hinglish words work too). Last one standing wins. |
+| 🕵️‍♀️ **Spy Words** | 4–12 | 🔴 vs 🔵 teams. Each spymaster sees which of 25 words are their agents and gives a one-word clue + number; teammates tap words. Find all your agents first, and don't touch the assassin 💀. |
+| 🤞 **Two Truths & a Lie** | 3–12 | Write three facts about yourself, one false; everyone guesses each person's lie. |
+| 🤔 **Would You Rather** | 2–12 | Impossible choices (English or Hinglish), see the group's split; a point for siding with the majority. |
+| 😀 **Emoji Guess** | 1–12 | Decode emoji puzzles (🚂🇨🇭💑 = DDLJ): Bollywood, Hollywood and phrases. Guess in chat; letters appear as hints. |
 | 🙋 **Never Have I Ever** | 2–12 | Answer secretly, then the big reveal of who has. Each "I have" is a point; the wildest life wins. |
 | 👉 **Most Likely To** | 3–12 | Vote for a friend; score a point when you vote with the majority. |
 
@@ -33,7 +37,7 @@ Real-time party games you play in the browser with friends. Create a room, share
 | 🟦 **Dots & Boxes** | 2–4 | Draw lines; close a box to claim it and go again. |
 | 🃏 **Memory Match** | 2–8 | Flip two cards; find a pair to score and flip again. |
 
-**⚡ Quick games**: 🧠 Trivia Quiz, ⌨️ Typing Race, ⚡ Reflex, ✊ RPS Showdown.
+**⚡ Quick games**: 🪢 Hangman (take turns guessing letters, shared lives), 🧠 Trivia Quiz, ⌨️ Typing Race, ⚡ Reflex, ✊ RPS Showdown.
 
 ### Extras
 
@@ -127,7 +131,8 @@ server/
     tictactoe.js connect4.js dots.js memory.js rps.js
     charades.js truthdare.js mafia.js neverhave.js colorclash.js snakes.js
     ludo.js tambola.js bluff.js fake.js antakshari.js battleship.js wordchain.js
-    duel.js turns.js util.js words.js content.js fun-content.js fake-content.js hinglish.js   (helpers + content)
+    spywords.js twotruths.js wyr.js emoji.js hangman.js
+    duel.js turns.js util.js words.js content.js fun-content.js fake-content.js more-content.js hinglish.js   (helpers + content)
 client-net/index.js  peer-to-peer mode: runs server/rooms.js in the host's browser over WebRTC
 public/js/call.js    voice & video calls (WebRTC mesh)
 public/

@@ -1,4 +1,9 @@
 module.exports = {
+  twotruths: require('./twotruths'),
+  wyr: require('./wyr'),
+  emoji: require('./emoji'),
+  hangman: require('./hangman'),
+  spywords: require('./spywords'),
   fake: require('./fake'),
   antakshari: require('./antakshari'),
   battleship: require('./battleship'),

@@ -452,6 +452,89 @@ async function until(fn, label, ms = 3000) {
   [a, b, c].filter((p) => p !== w2).forEach((p) => p.act({ type: 'object' }));
   await until(() => a.state.game.lives[w2.pid] === 0, 'voted not-a-word loses a life');
 
+  // --- Two Truths & a Lie
+  await start('twotruths');
+  a.act({ type: 'write', s: ['I love chai', 'I have a cat', 'I have been to Mars'], lie: 2 });
+  b.act({ type: 'write', s: ['I play guitar', 'I can swim', 'I am 200 years old'], lie: 2 });
+  c.act({ type: 'write', s: ['I like rain', 'I met a tiger', 'I hate pizza'], lie: 1 });
+  await until(() => a.state.game.phase === 'guess', 'two truths: guessing');
+  const author = byPid(a.state.game.author);
+  const others3 = [a, b, c].filter((p) => p !== author);
+  assert.strictEqual(others3[0].state.game.lieAt, null, 'guessers don’t see the lie');
+  assert.notStrictEqual(author.state.game.lieAt, null, 'author sees which is their lie');
+  const lieIdx = author.state.game.lieAt;
+  others3[0].act({ type: 'pick', i: lieIdx });
+  others3[1].act({ type: 'pick', i: (lieIdx + 1) % 3 });
+  await until(() => a.state.game.phase === 'reveal', 'two truths: reveal');
+  assert.strictEqual(score(others3[0]), 2, 'spotting the lie scores 2');
+  assert.strictEqual(score(author), 1, 'author scores 1 per person fooled');
+
+  // --- Would You Rather
+  await start('wyr', { lang: 'hi', rounds: 5 });
+  a.act({ type: 'pick', choice: 'a' }); b.act({ type: 'pick', choice: 'a' }); c.act({ type: 'pick', choice: 'b' });
+  await until(() => a.state.game.phase === 'reveal', 'wyr reveal');
+  assert.strictEqual(a.state.game.picks[c.pid], 'b');
+  assert.strictEqual(score(a), 1); assert.strictEqual(score(c), 0, 'minority gets nothing');
+
+  // --- Emoji Guess (answer via chat)
+  await start('emoji', { pack: 'Hollywood' });
+  const emojiAnswer = (() => { const g0 = a.state.game; return g0.answer; })();
+  assert.ok(/_/.test(emojiAnswer), 'answer masked');
+  // find the real answer from the server module by puzzle
+  const { EMOJI } = require('../server/games/more-content');
+  const real = EMOJI.Hollywood.find((e) => e[0] === a.state.game.puzzle)[1];
+  b.s.emit('chat', real.toLowerCase());
+  await until(() => b.state.game.knows, 'emoji solved');
+  assert.ok(score(b) >= 100);
+
+  // --- Hangman
+  await start('hangman', { rounds: 3 });
+  const hm0 = a.state.game;
+  const hp = byPid(hm0.seats[hm0.turn]);
+  for (const L of 'AEIOURSTNL') {
+    const g1 = a.state.game;
+    if (g1.phase !== 'play') break;
+    const cur = byPid(g1.seats[g1.turn]);
+    const before = g1.guessed.length + g1.wrong.length;
+    cur.act({ type: 'letter', letter: L });
+    await until(() => a.state.game.guessed.length + a.state.game.wrong.length > before || a.state.game.phase !== 'play', `letter ${L}`);
+  }
+  const hm1 = a.state.game;
+  assert.ok(hm1.guessed.length + hm1.wrong.length > 0, 'letters recorded');
+  assert.ok(hm1.lives === hm1.maxLives - hm1.wrong.length || hm1.phase !== 'play', 'a life lost per wrong letter');
+  void hp;
+
+  // --- Spy Words (needs 4)
+  const e = client(url, 'Eve');
+  await new Promise((r) => e.s.on('connect', r));
+  await e.emit('room:join', { code, name: 'Eve', pid: e.pid });
+  await until(() => a.state.players.filter((p) => p.connected).length === 4, 'four for spy words');
+  const sw4 = [a, b, c, e];
+  await a.emit('game:start', 'spywords');
+  await until(() => sw4.every((p) => p.state.gameType === 'spywords' && p.state.game), 'spy words started');
+  const sg = a.state.game;
+  assert.strictEqual(sg.cards.length, 25);
+  const spyP = sw4.find((p) => p.pid === sg.spy[sg.turn]);
+  assert.ok(spyP.state.game.cards.every((c0) => c0.owner !== null), 'spymaster sees the key');
+  assert.ok(sw4.filter((p) => !p.state.game.amSpy).every((p) => p.state.game.cards.every((c0) => c0.owner === null)), 'teammates do not');
+  spyP.act({ type: 'clue', word: sg.cards[0].word, n: 2 });
+  await wait(100);
+  assert.strictEqual(a.state.game.phase, 'clue', 'clue that is on the board is rejected');
+  spyP.act({ type: 'clue', word: 'ZEBRAFISH', n: 2 });
+  await until(() => a.state.game.phase === 'guess', 'clue given');
+  const team = sg.turn;
+  const operative = sw4.find((p) => p.state.game.me === team && !p.state.game.amSpy);
+  const ownIdx = spyP.state.game.cards.findIndex((c0) => c0.owner === team);
+  const before = a.state.game.left[team];
+  operative.act({ type: 'tap', i: ownIdx });
+  await until(() => a.state.game.left[team] === before - 1, 'found own agent');
+  const neutralIdx = spyP.state.game.cards.findIndex((c0) => c0.owner === 'neutral' && !c0.revealed);
+  operative.act({ type: 'tap', i: neutralIdx });
+  await until(() => a.state.game.turn === 1 - team && a.state.game.phase === 'clue', 'bystander ends the turn');
+  a.s.emit('game:stop');
+  e.s.emit('room:leave');
+  await until(() => a.state.players.length === 3 && !a.state.gameType, 'eve left');
+
   // --- Imposter
   await a.emit('game:start', 'imposter');
   await until(() => [a, b, c].every((p) => p.state.gameType === 'imposter' && p.state.game?.phase === 'clue'), 'imposter clue');

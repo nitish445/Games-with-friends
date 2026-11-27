@@ -100,16 +100,21 @@ class Room {
     const mod = games[type];
     if (!mod) return 'Unknown game';
     if (this.connected().length < mod.minPlayers) return `${mod.title} needs at least ${mod.minPlayers} players`;
+    // Settings are plain short values; each game validates the ones it uses.
+    const clean = {};
+    if (opts && typeof opts === 'object') {
+      for (const [k, v] of Object.entries(opts).slice(0, 20)) {
+        if (/^[a-zA-Z]{1,20}$/.test(k) && ['string', 'number', 'boolean'].includes(typeof v)) clean[k] = typeof v === 'string' ? v.slice(0, 3000) : v;
+      }
+    }
+    // Game-specific checks that depend on settings (e.g. Mafia needs 4 including bots).
+    const prevOpts = this.opts;
+    this.opts = clean;
+    const problem = mod.check?.(this);
+    if (problem) { this.opts = prevOpts; return problem; }
     this.bankGame();
     this.clearTimers();
     this.players.forEach((p) => { p.score = 0; });
-    // Settings are plain short values; each game validates the ones it uses.
-    this.opts = {};
-    if (opts && typeof opts === 'object') {
-      for (const [k, v] of Object.entries(opts).slice(0, 20)) {
-        if (/^[a-zA-Z]{1,20}$/.test(k) && ['string', 'number', 'boolean'].includes(typeof v)) this.opts[k] = typeof v === 'string' ? v.slice(0, 3000) : v;
-      }
-    }
     this.banked = false;
     this.gamePlayers = this.connectedIds();
     this.gameType = type;

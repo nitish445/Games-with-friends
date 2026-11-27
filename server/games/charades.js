@@ -15,7 +15,7 @@ const HINTS = {
   nope: '🙅 No, not that',
 };
 const isConnected = (room, id) => !!room.player(id)?.connected;
-const clean = (s) => normalize(String(s).replace(/^the\s+/i, ''));
+const clean = (s) => normalize(String(s).replace(/^(the\s+)+/i, ''));
 
 function mask(title, revealed) {
   return [...title].map((ch, i) => (/[a-z0-9]/i.test(ch) && !revealed.has(i) ? '_' : ch)).join('');

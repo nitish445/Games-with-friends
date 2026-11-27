@@ -192,78 +192,108 @@
 
   // ---------- Mafia ----------
   (() => {
-    let app, el, showRole = true;
+    let app, el, showRole = true, draft = '';
     App.registerGame('mafia', {
-      mount(c, a) { app = a; el = c; showRole = true; },
+      mount(c, a) { app = a; el = c; showRole = true; draft = ''; },
       tag(g, id) {
         if (!g) return '';
         if (!g.alive[id]) return `☠️ ${g.roles[id] ? g.roleInfo[g.roles[id]].name : 'out'}`;
+        if (g.phase === 'story' && g.teller === id) return '📖 storyteller';
         if (g.phase === 'day' && g.votes?.[id]) return '🗳️ voted';
         return '';
       },
+      myTurn: (g, me) => (g.phase === 'story' && g.teller === me) || (g.phase === 'night' && g.me?.alive && ['mafia', 'doctor', 'detective'].includes(g.me.role)),
       update(g) {
         const me = app.pid;
         const role = g.me;
-        const night = g.phase === 'night';
-        const roleName = (id) => g.roles[id] ? `${g.roleInfo[g.roles[id]].emoji} ${g.roleInfo[g.roles[id]].name}` : '';
+        const night = g.phase === 'night' || g.phase === 'story';
+        // Bots aren't room players, so names/avatars come from the game.
+        const who = (id) => (g.bots?.[id] ? `🤖 ${app.esc(g.bots[id])}` : app.pname(id));
+        const face = (id, size) => (g.bots?.[id] ? app.avatar({ name: g.bots[id], color: '#adb5bd' }, size) : app.avatar(app.player(id), size));
+        const roleName = (id) => (g.roles[id] ? `${g.roleInfo[g.roles[id]].emoji} ${g.roleInfo[g.roles[id]].name}` : '');
         const roleCard = role ? `<div class="mf-role ${role.team} ${showRole ? '' : 'hidden-role'}" data-toggle-role>
             ${showRole ? `<div class="mf-emoji">${role.emoji}</div><div><small>Your secret role${role.alive ? '' : ' (eliminated 👻)'}</small><b>${role.name}</b>
-            <p>${role.blurb}</p>${g.team.length > 1 && role.role === 'mafia' ? `<p>🔪 Your team: ${g.team.map((id) => app.pname(id)).join(', ')}</p>` : ''}
+            <p>${role.blurb}</p>${g.team.length > 1 && role.role === 'mafia' ? `<p>🔪 Your team: ${g.team.map(who).join(', ')}</p>` : ''}
             <span class="muted">tap to hide</span></div>` : '<span>🔒 Tap to see your role</span>'}</div>` : '<p class="muted">You’re watching this game.</p>';
 
         if (g.phase === 'over') {
-          const roles = g.order.map((id) => `<div class="mf-p ${g.alive[id] ? '' : 'dead'}">${app.avatar(app.player(id), 30)}<span>${app.pname(id)}</span><small>${roleName(id)}</small></div>`).join('');
+          const roles = g.order.map((id) => `<div class="mf-p ${g.alive[id] ? '' : 'dead'}">${face(id, 30)}<span>${who(id)}</span><small>${roleName(id)}</small></div>`).join('');
           el.innerHTML = `<div class="mafia"><div class="mf-banner ${g.winner}">${g.winner === 'village' ? '🎉 The Village wins!' : '🔪 The Mafia win!'}</div>
             <div class="mf-grid">${roles}</div>${app.resultsHtml(g.results, 'Scores')}</div>`;
           app.bindResults(el);
           return;
         }
 
+        // Storyteller: only they know what happened, until they tell it.
+        if (g.phase === 'story') {
+          const input = el.querySelector('[data-story]');
+          if (input) draft = input.value;
+          const t = g.truth;
+          const truth = t ? (t.kind === 'killed' ? `☠️ <b>${who(t.id)}</b> was attacked by the Mafia and didn’t survive.`
+            : t.kind === 'saved' ? `💉 The Mafia attacked <b>${who(t.id)}</b>, but the Doctor saved them!` : '🌙 Nothing happened. The Mafia didn’t strike.') : '';
+          el.innerHTML = `<div class="mafia is-night">
+            <div class="mf-banner">📖 Storytime ${app.timer(g.endsAt)}</div>
+            ${g.teller === me ? `<div class="mf-story-card"><small>Only you know what happened last night:</small><p>${truth}</p></div>
+              <p class="mf-instr">Make up a dramatic, funny story that announces it, without revealing who the Mafia are! Type it or tell it on the call.</p>
+              <textarea data-story maxlength="400" rows="4" placeholder="It was a dark and stormy night in our village…"></textarea>
+              <div class="td-actions"><button class="btn primary" data-tell>📖 Tell the story</button><button class="btn ghost" data-skip-story>Just announce it</button></div>`
+            : `<div class="ch-big">📖</div><p class="status">${who(g.teller)} is writing the story of last night…</p><p class="muted" style="text-align:center">Listen closely: the truth is hidden in the tale.</p>`}
+          </div>`;
+          const box = el.querySelector('[data-story]');
+          if (box) { box.value = draft; box.focus(); }
+          el.querySelector('[data-tell]')?.addEventListener('click', () => { app.action({ type: 'story', text: box.value }); draft = ''; });
+          el.querySelector('[data-skip-story]')?.addEventListener('click', () => { app.action({ type: 'story', text: '' }); draft = ''; });
+          return;
+        }
+
         // What can I do right now?
         let instr = '', pickable = () => false, picked = null, act = null;
-        if (role?.alive && night) {
+        if (role?.alive && g.phase === 'night') {
           if (role.role === 'mafia') {
             instr = 'Choose who to eliminate tonight. Agree with your team (Mafia chat is private at night).';
             pickable = (id) => g.alive[id] && !g.team.includes(id); picked = g.mafiaVotes?.[me]; act = 'night';
           } else if (role.role === 'doctor') {
-            instr = 'Choose someone to protect tonight.'; pickable = (id) => g.alive[id]; picked = g.mySave; act = 'night';
+            instr = g.lastSave ? `Choose someone to protect tonight (not ${who(g.lastSave)} again).` : 'Choose someone to protect tonight.';
+            pickable = (id) => g.alive[id] && id !== g.lastSave; picked = g.mySave; act = 'night';
           } else if (role.role === 'detective') {
-            instr = g.myCheck ? `You’re investigating ${app.pname(g.myCheck)}… result in the morning.` : 'Choose someone to investigate.';
+            instr = g.myCheck ? `You’re investigating ${who(g.myCheck)}… result in the morning.` : 'Choose someone to investigate.';
             pickable = (id) => g.alive[id] && id !== me && !g.myCheck; picked = g.myCheck; act = 'night';
           } else instr = '😴 You’re asleep. Wait for morning…';
         } else if (role?.alive && g.phase === 'day') {
-          instr = 'Discuss, then vote who to eliminate. Change your vote any time before everyone has voted.';
+          instr = `Discuss, then vote who to eliminate (or abstain). Most votes is out; a tie means nobody.${g.sheriff ? ' ⭐ Your vote counts double!' : ''}`;
           pickable = (id) => g.alive[id] && id !== me; picked = g.votes?.[me]; act = 'vote';
         } else if (role && !role.alive) instr = '👻 You’re out, but you can watch and chat with other ghosts.';
 
-        const voteCount = (id) => Object.values(g.votes || {}).filter((t) => t === id).length;
-        const mafiaPicks = (id) => Object.entries(g.mafiaVotes || {}).filter(([, t]) => t === id).map(([v]) => app.pname(v));
+        const voteCount = (id) => g.counts?.[id] || 0;
+        const abstains = Object.values(g.votes || {}).filter((t) => t === 'abstain').length;
+        const mafiaPicks = (id) => Object.entries(g.mafiaVotes || {}).filter(([, t]) => t === id).map(([v]) => who(v));
         const people = g.order.map((id) => {
-          const p = app.player(id);
           const alive = g.alive[id];
           const can = act && pickable(id);
           const extra = [
             !alive ? `<small>☠️ ${roleName(id)}</small>` : '',
             g.team.includes(id) && role?.role === 'mafia' ? '<small>🔪 team</small>' : '',
-            night && role?.role === 'mafia' && mafiaPicks(id).length ? `<small>🎯 ${mafiaPicks(id).join(', ')}</small>` : '',
+            g.phase === 'night' && role?.role === 'mafia' && mafiaPicks(id).length ? `<small>🎯 ${mafiaPicks(id).join(', ')}</small>` : '',
             (g.phase === 'day' || g.phase === 'dusk') && voteCount(id) ? `<small>🗳️ ${voteCount(id)}</small>` : '',
             role?.role === 'detective' && g.findings.find((f) => f.id === id) ? `<small>${g.findings.find((f) => f.id === id).mafia ? '🔴 Mafia!' : '🟢 innocent'}</small>` : '',
+            role?.role === 'doctor' && g.phase === 'night' && id === g.lastSave ? '<small>💉 saved last night</small>' : '',
           ].join('');
           return `<button class="mf-p ${alive ? '' : 'dead'} ${picked === id ? 'on' : ''}" ${can ? `data-pick="${id}"` : 'disabled'}>
-            ${app.avatar(p, 34)}<span>${app.esc(p?.name || '?')}${id === me ? ' (you)' : ''}</span>${extra}</button>`;
+            ${face(id, 34)}<span>${who(id)}${id === me ? ' (you)' : ''}</span>${extra}</button>`;
         }).join('');
 
         const ev = g.lastEvent;
-        const news = g.phase === 'morning' && ev ? (ev.kind === 'killed' ? `☠️ ${app.pname(ev.id)} was eliminated in the night.` : ev.kind === 'saved' ? '💉 The Doctor saved someone! Nobody died.' : '🌅 A quiet night.')
-          : g.phase === 'dusk' && ev ? (ev.kind === 'voted' ? `⚖️ ${app.pname(ev.id)} was voted out. They were ${roleName(ev.id)}.` : '🤷 Nobody was voted out.') : '';
-        const banner = night ? `🌙 Night ${g.day}` : g.phase === 'day' ? `☀️ Day ${g.day}` : g.phase === 'morning' ? '🌅 Morning' : '🌆 Dusk';
+        const news = g.phase === 'morning' && ev ? (ev.kind === 'killed' ? `☠️ ${who(ev.id)} was eliminated in the night.` : ev.kind === 'saved' ? '💉 The Doctor saved someone! Nobody died.' : '🌅 A quiet night.')
+          : g.phase === 'dusk' && ev ? (ev.kind === 'voted' ? `⚖️ ${who(ev.id)} was voted out. They were ${roleName(ev.id)}.` : '🤷 Nobody was voted out.') : '';
+        const banner = g.phase === 'night' ? `🌙 Night ${g.day}` : g.phase === 'day' ? `☀️ Day ${g.day}` : g.phase === 'morning' ? '🌅 Morning' : '🌆 Dusk';
 
         el.innerHTML = `<div class="mafia ${night ? 'is-night' : ''}">
           <div class="mf-banner">${banner} ${app.timer(g.endsAt)}</div>
           ${roleCard}
+          ${g.phase === 'morning' && g.story ? `<div class="mf-story-card told"><small>📖 The story of last night</small><p>“${app.esc(g.story)}”</p></div>` : ''}
           ${news ? `<p class="status">${news}</p>` : ''}
           ${instr ? `<p class="mf-instr">${instr}</p>` : ''}
-          ${g.phase === 'day' && role?.alive ? `<button class="btn small ${picked === 'skip' ? 'primary' : ''}" data-pick="skip">🤷 Skip vote ${voteCount('skip') ? `(${voteCount('skip')})` : ''}</button>` : ''}
+          ${g.phase === 'day' && role?.alive ? `<button class="btn small ${picked === 'abstain' ? 'primary' : ''}" data-pick="abstain">🤷 Abstain ${abstains ? `(${abstains})` : ''}</button>` : ''}
           <div class="mf-grid">${people}</div></div>`;
         el.querySelector('[data-toggle-role]')?.addEventListener('click', () => { showRole = !showRole; this.update(g); });
         el.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => app.action({ type: act, target: b.dataset.pick })));

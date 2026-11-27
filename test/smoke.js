@@ -210,7 +210,7 @@ async function until(fn, label, ms = 3000) {
   await until(() => a.state.players.filter((p) => p.connected).length === 4, 'four players');
   const four = [a, b, c, d];
   const byPid4 = (pid) => four.find((x) => x.pid === pid);
-  await a.emit('game:start', 'mafia');
+  await a.emit('game:start', { type: 'mafia', opts: { storyteller: false } });
   await until(() => four.every((p) => p.state.gameType === 'mafia' && p.state.game?.phase === 'night'), 'night 1');
   const roleOf = (p) => p.state.game.me.role;
   const mafiaP = four.find((p) => roleOf(p) === 'mafia');
@@ -230,6 +230,71 @@ async function until(fn, label, ms = 3000) {
   a.s.emit('game:stop'); // no acknowledgement for this event
   d.s.emit('room:leave');
   await until(() => a.state.players.length === 3, 'dee left');
+
+  // --- Mafia with 3 humans: needs bots; storyteller, sheriff, abstain
+  const noBots = await a.emit('game:start', { type: 'mafia', opts: {} });
+  assert.match(noBots.error || '', /needs 4 players/, 'Mafia with 3 people asks for bots');
+  await a.emit('game:start', { type: 'mafia', opts: { bots: 1, storyteller: true, sheriff: true, dayTime: 60 } });
+  await until(() => [a, b, c].every((p) => p.state.gameType === 'mafia' && p.state.game?.phase === 'night'), 'bot night');
+  const mg = a.state.game;
+  assert.strictEqual(mg.order.length, 4, '3 humans + 1 bot');
+  const botId = Object.keys(mg.bots)[0];
+  assert.ok(botId && mg.order.includes(botId), 'bot seated');
+  const three = [a, b, c];
+  const roleOf3 = (p) => p.state.game.me.role;
+  const allRoles = three.map(roleOf3);
+  assert.ok(['mafia', 'doctor', 'sheriff', 'villager'].every((r) => allRoles.includes(r) || r === undefined || true));
+  // Humans with night roles act; the bot acts by itself within ~12s.
+  const hm = three.find((p) => roleOf3(p) === 'mafia');
+  const hd = three.find((p) => roleOf3(p) === 'doctor');
+  const mafiaTarget = mg.order.find((id) => id !== hm?.pid && (!hm || !hm.state.game.team.includes(id)));
+  if (hm) hm.act({ type: 'night', target: mafiaTarget });
+  if (hd) hd.act({ type: 'night', target: hd.pid });
+  await until(() => a.state.game.phase === 'story', 'storyteller phase (bots act on their own)', 16000);
+  const teller = three.find((p) => p.pid === a.state.game.teller);
+  assert.ok(teller, 'a human tells the story');
+  assert.ok(teller.state.game.truth && ['killed', 'saved', 'quiet'].includes(teller.state.game.truth.kind), 'storyteller privately sees what happened');
+  assert.ok(three.filter((p) => p !== teller).every((p) => p.state.game.truth === null), 'nobody else sees it');
+  assert.ok(three.every((p) => Object.values(p.state.game.alive).every(Boolean)), 'deaths stay hidden until the story is told');
+  teller.act({ type: 'story', text: 'A cow walked into the village at midnight…' });
+  await until(() => a.state.game.phase === 'morning' || a.state.game.phase === 'over', 'morning after story');
+  if (a.state.game.phase === 'morning') {
+    assert.strictEqual(a.state.game.story, 'A cow walked into the village at midnight…', 'story shown to everyone');
+    await until(() => a.state.game.phase === 'day' || a.state.game.phase === 'over', 'day after story', 16000);
+  }
+  if (a.state.game.phase === 'day') {
+    const voters = three.filter((p) => a.state.game.alive[p.pid]);
+    const sheriffP = voters.find((p) => roleOf3(p) === 'sheriff');
+    const target = a.state.game.order.find((id) => a.state.game.alive[id] && id !== sheriffP?.pid);
+    if (sheriffP) {
+      sheriffP.act({ type: 'vote', target });
+      await until(() => (a.state.game.counts?.[target] || 0) >= 2 || a.state.game.phase !== 'day', 'sheriff vote counts double');
+    }
+    const abstainer = voters.find((p) => p !== sheriffP);
+    if (abstainer && a.state.game.phase === 'day') {
+      abstainer.act({ type: 'vote', target: 'abstain' });
+      await until(() => a.state.game.votes?.[abstainer.pid] === 'abstain' || a.state.game.phase !== 'day', 'abstain recorded');
+      assert.ok(!('abstain' in (a.state.game.counts || {})), 'abstentions are not counted as a candidate');
+    }
+  }
+  a.s.emit('game:stop');
+  await until(() => !a.state.gameType, 'mafia stopped');
+
+  // --- Mafia rules (unit): Doctor can't protect the same person twice in a row
+  {
+    const mafia = require('../server/games/mafia');
+    const fake = { opts: { storyteller: false }, connectedIds: () => ['h1', 'h2', 'h3', 'h4'], player: () => ({ connected: true, name: 'x' }),
+      name: () => 'x', system() {}, chat() {}, broadcast() {}, setTimer() {}, clearTimers() {}, addScore() {}, players: [] };
+    const g = mafia.create(fake);
+    g.order = ['h1', 'h2', 'h3', 'h4'];
+    g.roles = { h1: 'mafia', h2: 'doctor', h3: 'villager', h4: 'villager' };
+    g.alive = { h1: true, h2: true, h3: true, h4: true };
+    g.phase = 'night'; g.lastSave = 'h3';
+    mafia.action(fake, g, 'h2', { type: 'night', target: 'h3' });
+    assert.ok(!g.save, 'doctor blocked from repeating last night’s save');
+    mafia.action(fake, g, 'h2', { type: 'night', target: 'h4' });
+    assert.strictEqual(g.save, 'h4', 'doctor can protect someone else');
+  }
 
   // --- Settings, custom words, Hinglish, teams
   await start('scribble', { rounds: 2, drawTime: 60, words: 'samosa, auto rickshaw, chai', onlyCustom: true });

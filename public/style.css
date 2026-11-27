@@ -961,3 +961,11 @@ body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
   .ct { width: 80px; height: 60px; }
   .call-bar { padding: 4px 10px; }
 }
+
+/* Mafia storyteller */
+.mf-story-card { background: linear-gradient(135deg, #2b2466, #4a1f5c); border: 2px solid #7950f2; border-radius: 16px; padding: 14px 16px; text-align: center; }
+.mf-story-card small { color: #d0bfff; font-weight: 700; letter-spacing: .5px; }
+.mf-story-card p { margin: 6px 0 0; font-size: 18px; line-height: 1.4; }
+.mf-story-card.told p { font-style: italic; font-size: 19px; }
+.mafia textarea { width: 100%; background: var(--bg2); border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px; color: var(--text); font: inherit; resize: vertical; }
+.mafia textarea:focus { outline: none; border-color: var(--accent); }

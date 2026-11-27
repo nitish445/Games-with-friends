@@ -14,7 +14,7 @@
         return g.gains[id] ? `+${g.gains[id]}` : g.answers[id] !== undefined ? '❌' : '💤';
       },
       update(g) {
-        if (g.phase === 'over') { el.innerHTML = app.resultsHtml(g.results, '🏆 Quiz results'); app.bindResults(el); return; }
+        if (g.phase === 'over') { el.innerHTML = app.teamBar(g.teams, g.teamScores) + app.resultsHtml(g.results, '🏆 Quiz results'); app.bindResults(el); return; }
         const reveal = g.phase === 'reveal';
         const online = app.state.players.filter((p) => p.connected).length;
         const opts = g.options.map((o, i) => {
@@ -33,7 +33,7 @@
           const mine = g.gains[app.pid];
           note = mine ? `<span class="you">Correct! +${mine}</span>` : g.myAnswer === null ? 'You didn’t answer' : 'Not quite!';
         } else note = g.myAnswer !== null ? `Locked in! ${g.answered.length}/${online} answered` : `${g.answered.length}/${online} answered`;
-        el.innerHTML = `<div class="trivia">
+        el.innerHTML = `<div class="trivia">${app.teamBar(g.teams, g.teamScores)}
           <p class="status">Question ${g.number}/${g.total} ${app.timer(g.endsAt)}</p>
           <h2 class="question">${app.esc(g.question)}</h2>
           <div class="opts">${opts}</div>
@@ -73,7 +73,7 @@
           : g.myVote ? `Vote locked in. ${g.voted.length}/${online} voted` : `Tap a friend. ${g.voted.length}/${online} voted`;
         el.innerHTML = `<div class="ml">
           <p class="status">Round ${g.round}/${g.rounds} ${app.timer(g.endsAt)}</p>
-          <h2 class="question">Who’s most likely to <span class="hl">${app.esc(g.prompt)}</span>?</h2>
+          <h2 class="question">${app.esc(g.prompt).replace(/^(Who’s most likely to )(.*)\?$/, '$1<span class="hl">$2</span>?')}</h2>
           <p class="status small">${sub}</p>
           <div class="vote-grid big">${grid}</div></div>`;
         el.querySelectorAll('[data-vote]').forEach((b) => (b.onclick = () => app.action({ type: 'vote', target: b.dataset.vote })));

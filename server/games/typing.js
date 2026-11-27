@@ -1,8 +1,7 @@
 const { TYPING } = require('./content');
-const { shuffle, standings } = require('./util');
+const { shuffle, standings, optNum } = require('./util');
 
 // Race to type the sentence exactly. Placing earns points; everyone sees live progress.
-const ROUNDS = 3;
 const COUNTDOWN_MS = 3_500;
 const RACE_MS = 60_000;
 const RESULT_MS = 6_000;
@@ -31,7 +30,7 @@ function endRound(room, g) {
   g.phase = 'result';
   g.endsAt = Date.now() + RESULT_MS;
   room.setTimer(() => {
-    if (g.round >= ROUNDS) {
+    if (g.round >= g.rounds) {
       g.phase = 'over';
       g.results = standings(room);
       room.system(`🏆 ${g.results[0]?.name} wins the Typing Race!`, 'good');
@@ -47,7 +46,10 @@ function endRound(room, g) {
 module.exports = {
   title: 'Typing Race',
   minPlayers: 1,
-  create: () => ({ round: 1, rounds: ROUNDS, texts: shuffle(TYPING).slice(0, ROUNDS), progress: {}, finished: [] }),
+  create: (room) => {
+    const rounds = optNum(room, 'rounds', [1, 3, 5], 3);
+    return { round: 1, rounds, texts: shuffle(TYPING).slice(0, rounds), progress: {}, finished: [] };
+  },
   start: (room, g) => startRound(room, g),
   leave(room, g) {
     if (g.phase === 'race' && room.connectedIds().every((id) => g.finished.some((f) => f.id === id))) endRound(room, g);

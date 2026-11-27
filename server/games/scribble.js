@@ -1,9 +1,7 @@
 const { SCRIBBLE_WORDS } = require('./words');
-const { shuffle, normalize, levenshtein, standings } = require('./util');
+const { shuffle, normalize, levenshtein, standings, optNum, optBool, optList } = require('./util');
 
-const ROUNDS = 3;
 const CHOOSE_MS = 15_000;
-const DRAW_MS = 80_000;
 const REVEAL_MS = 5_000;
 const MAX_SEGMENTS = 30_000;
 
@@ -18,7 +16,7 @@ function startTurn(room, g) {
   // Advance to the next connected drawer, rolling over rounds.
   while (true) {
     if (g.turnIdx >= g.order.length) { g.round++; g.turnIdx = 0; }
-    if (g.round > ROUNDS || g.order.length === 0) return finish(room, g);
+    if (g.round > g.rounds || g.order.length === 0) return finish(room, g);
     if (isConnected(room, g.order[g.turnIdx])) break;
     g.turnIdx++;
   }
@@ -29,8 +27,11 @@ function startTurn(room, g) {
   g.strokes = [];
   g.guessed = [];
   g.revealed = new Set();
-  const fresh = SCRIBBLE_WORDS.filter((w) => !g.used.has(w));
-  g.choices = shuffle(fresh.length >= 3 ? fresh : SCRIBBLE_WORDS).slice(0, 3);
+  // Custom words get priority: at least one custom word per choice set when the host added some.
+  const fresh = g.words.filter((w) => !g.used.has(w));
+  const pool = fresh.length >= 3 ? fresh : g.words;
+  const customFresh = shuffle(g.custom.filter((w) => !g.used.has(w)));
+  g.choices = [...new Set([...customFresh.slice(0, 1), ...shuffle(pool)])].slice(0, 3);
   g.endsAt = Date.now() + CHOOSE_MS;
   room.setTimer(() => chooseWord(room, g, g.choices[0]), CHOOSE_MS);
   room.system(`✏️ ${room.name(g.drawer)} is choosing a word…`);
@@ -43,8 +44,8 @@ function chooseWord(room, g, word) {
   g.word = word;
   g.phase = 'drawing';
   g.startedAt = Date.now();
-  g.endsAt = g.startedAt + DRAW_MS;
-  room.setTimer(() => endTurn(room, g, 'time'), DRAW_MS);
+  g.endsAt = g.startedAt + g.drawMs;
+  room.setTimer(() => endTurn(room, g, 'time'), g.drawMs);
 
   // Reveal up to ~40% of the letters as hints over the course of the turn.
   const letterIdx = [...word].map((c, i) => (/[a-z0-9]/i.test(c) ? i : -1)).filter((i) => i >= 0);
@@ -54,7 +55,7 @@ function chooseWord(room, g, word) {
     room.setTimer(() => {
       g.revealed.add(order[h - 1]);
       room.broadcast();
-    }, (DRAW_MS * h) / (hints + 1));
+    }, (g.drawMs * h) / (hints + 1));
   }
   room.system(`🖌️ ${room.name(g.drawer)} is drawing now!`);
   room.broadcast();
@@ -93,7 +94,12 @@ module.exports = {
   minPlayers: 2,
 
   create(room) {
+    const custom = optList(room, 'words').map((w) => w.toLowerCase());
     return {
+      rounds: optNum(room, 'rounds', [2, 3, 4, 5], 3),
+      drawMs: optNum(room, 'drawTime', [60, 80, 120], 80) * 1000,
+      custom,
+      words: optBool(room, 'onlyCustom') && custom.length >= 3 ? custom : [...SCRIBBLE_WORDS, ...custom],
       phase: 'starting', round: 1, turnIdx: 0, turnId: 0,
       order: shuffle(room.connectedIds()), used: new Set(),
       drawer: null, word: null, choices: [], strokes: [], guessed: [], revealed: new Set(),
@@ -204,8 +210,8 @@ module.exports = {
     const knows = pid === g.drawer || g.guessed.includes(pid) || g.phase === 'reveal';
     return {
       phase: g.phase,
-      round: Math.min(g.round, ROUNDS),
-      rounds: ROUNDS,
+      round: Math.min(g.round, g.rounds),
+      rounds: g.rounds,
       turnId: g.turnId,
       drawer: g.drawer,
       choices: pid === g.drawer && g.phase === 'choosing' ? g.choices : null,

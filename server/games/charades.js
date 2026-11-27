@@ -1,10 +1,9 @@
 const { CHARADES } = require('./fun-content');
-const { shuffle, pick, normalize, levenshtein, standings } = require('./util');
+const { shuffle, pick, normalize, levenshtein, standings, optNum, optBool, optChoice, optList, makeTeams, teamTotals } = require('./util');
 
 // Dumb Charades: the actor sees a title and acts it out (on your video call or in person).
 // Everyone guesses in chat. The actor can flash classic charades signs as hints.
 const PICK_MS = 15_000;
-const ACT_MS = 100_000;
 const REVEAL_MS = 6_000;
 const HINTS = {
   movie: '🎬 Movie',
@@ -37,10 +36,15 @@ function startTurn(room, g) {
   g.guessed = [];
   g.hints = [];
   g.revealed = new Set();
-  // One option from each category, so the actor can pick their comfort zone.
-  g.choices = Object.entries(CHARADES).map(([category, list]) => {
-    const fresh = list.filter((t) => !g.used.has(t));
-    return { category, title: pick(fresh.length ? fresh : list) };
+  // One option from each category in play, so the actor can pick their comfort zone.
+  const cats = Object.entries(g.packs);
+  const picks = cats.length >= 3 ? cats : [...cats, ...cats, ...cats];
+  const seen = new Set();
+  g.choices = picks.slice(0, 3).map(([category, list]) => {
+    const fresh = list.filter((t) => !g.used.has(t) && !seen.has(t));
+    const title = pick(fresh.length ? fresh : list);
+    seen.add(title);
+    return { category, title };
   });
   g.endsAt = Date.now() + PICK_MS;
   room.setTimer(() => choose(room, g, 0), PICK_MS);
@@ -57,15 +61,17 @@ function choose(room, g, index) {
   g.category = c.category;
   g.phase = 'act';
   g.startedAt = Date.now();
-  g.endsAt = g.startedAt + ACT_MS;
-  room.setTimer(() => endTurn(room, g, 'time'), ACT_MS);
+  g.endsAt = g.startedAt + g.actMs;
+  room.setTimer(() => endTurn(room, g, 'time'), g.actMs);
   // Letters start appearing in the second half, as a lifeline.
   const idx = shuffle([...c.title].map((ch, i) => (/[a-z0-9]/i.test(ch) ? i : -1)).filter((i) => i >= 0));
   const n = Math.floor(idx.length * 0.35);
   for (let h = 0; h < n; h++) {
-    room.setTimer(() => { g.revealed.add(idx[h]); room.broadcast(); }, ACT_MS * (0.5 + (0.45 * h) / Math.max(1, n)));
+    room.setTimer(() => { g.revealed.add(idx[h]); room.broadcast(); }, g.actMs * (0.5 + (0.45 * h) / Math.max(1, n)));
   }
-  room.system(`🎬 Lights, camera, action! ${room.name(g.actor)} is acting (${c.category}). No talking! 🤐`);
+  room.system(g.teams
+    ? `🎬 ${room.name(g.actor)} is acting for ${TEAM_NAMES[g.teams[g.actor]]}! Only their team can guess. 🤐`
+    : `🎬 Lights, camera, action! ${room.name(g.actor)} is acting (${c.category}). No talking! 🤐`);
   room.broadcast();
 }
 
@@ -87,12 +93,20 @@ function finish(room, g) {
   room.clearTimers();
   g.phase = 'over';
   g.results = standings(room);
-  room.system(`🏆 ${g.results[0]?.name} is the Charades champion!`, 'good');
+  if (g.teams) {
+    const t = teamTotals(room, g.teams);
+    g.teamScores = t;
+    room.system(t[0] === t[1] ? `🤝 It’s a tie, ${t[0]} each!` : `🏆 ${TEAM_NAMES[t[0] > t[1] ? 0 : 1]} team wins Charades, ${Math.max(...t)} to ${Math.min(...t)}!`, 'good');
+  } else room.system(`🏆 ${g.results[0]?.name} is the Charades champion!`, 'good');
   room.broadcast();
 }
 
+const TEAM_NAMES = ['🔴 Red', '🔵 Blue'];
+// In teams mode only the actor's teammates guess.
+const canGuess = (g, id) => id !== g.actor && (!g.teams || g.teams[id] === g.teams[g.actor]);
+
 function checkAll(room, g) {
-  const guessers = room.connectedIds().filter((id) => id !== g.actor);
+  const guessers = room.connectedIds().filter((id) => canGuess(g, id));
   if (guessers.length && guessers.every((id) => g.guessed.includes(id))) endTurn(room, g, 'all');
 }
 
@@ -100,14 +114,36 @@ module.exports = {
   title: 'Dumb Charades',
   minPlayers: 2,
   create: (room) => {
-    const order = shuffle(room.connectedIds());
+    const ids = shuffle(room.connectedIds());
+    const teams = optBool(room, 'teams') && ids.length >= 4 ? makeTeams(ids) : null;
+    // With teams, alternate actors Red, Blue, Red, Blue…
+    let order = ids;
+    if (teams) {
+      const red = ids.filter((id) => teams[id] === 0), blue = ids.filter((id) => teams[id] === 1);
+      order = [];
+      for (let i = 0; i < Math.max(red.length, blue.length); i++) { if (red[i]) order.push(red[i]); if (blue[i]) order.push(blue[i]); }
+    }
+    const category = optChoice(room, 'category', ['all', 'Bollywood', 'Hollywood', 'Actions'], 'all');
+    const custom = optList(room, 'words');
+    let packs = category === 'all' ? { ...CHARADES } : { [category]: CHARADES[category] };
+    if (custom.length) packs = optBool(room, 'onlyCustom') ? { Custom: custom } : { ...packs, Custom: custom };
     return {
-      order, rounds: order.length <= 4 ? 2 : 1, round: 1, turnIdx: 0, turnId: 0, used: new Set(),
+      order, teams, packs,
+      rounds: optNum(room, 'rounds', [1, 2, 3], order.length <= 4 ? 2 : 1),
+      actMs: optNum(room, 'actTime', [60, 100, 150], 100) * 1000,
+      round: 1, turnIdx: 0, turnId: 0, used: new Set(),
       phase: 'pick', guessed: [], hints: [], revealed: new Set(), choices: [],
     };
   },
   start: (room, g) => startTurn(room, g),
-  join(room, g, pid) { if (!g.order.includes(pid)) g.order.push(pid); },
+  join(room, g, pid) {
+    if (!g.order.includes(pid)) g.order.push(pid);
+    if (g.teams && !(pid in g.teams)) {
+      const n = [0, 0];
+      Object.values(g.teams).forEach((t) => n[t]++);
+      g.teams[pid] = n[0] <= n[1] ? 0 : 1;
+    }
+  },
   leave(room, g, pid) {
     const i = g.order.indexOf(pid);
     if (i !== -1) { g.order.splice(i, 1); if (i < g.turnIdx) g.turnIdx--; }
@@ -128,9 +164,14 @@ module.exports = {
       return true;
     }
     const guess = clean(text), answer = clean(g.title);
+    if (!canGuess(g, pid)) {
+      // The other team can chat, but a correct answer from them would spoil it, so keep it private.
+      if (guess === answer) { room.system(`🤫 You know it! But it’s ${TEAM_NAMES[g.teams[g.actor]]} team’s turn to guess.`, 'warn', [pid]); return true; }
+      return false;
+    }
     if (guess === answer) {
       const left = Math.max(0, g.endsAt - Date.now());
-      const pts = 100 + Math.round(200 * (left / ACT_MS)) + Math.max(0, 60 - g.guessed.length * 20);
+      const pts = 100 + Math.round(200 * (left / g.actMs)) + Math.max(0, 60 - g.guessed.length * 20);
       room.addScore(pid, pts);
       room.addScore(g.actor, 60);
       g.guessed.push(pid);
@@ -181,6 +222,9 @@ module.exports = {
       words: title ? title.split(/\s+/).length : 0,
       knows,
       guessed: g.guessed,
+      canGuess: canGuess(g, pid),
+      teams: g.teams,
+      teamScores: g.teams ? teamTotals(room, g.teams) : null,
       hints: g.hints,
       endsAt: g.endsAt,
       results: g.results || null,

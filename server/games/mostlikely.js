@@ -1,8 +1,8 @@
 const { MOST_LIKELY } = require('./content');
-const { shuffle, standings } = require('./util');
+const { MOST_LIKELY_HI } = require('./hinglish');
+const { shuffle, standings, optNum, optChoice } = require('./util');
 
 // "Who's most likely to…?" Vote for a friend. You score a point when you vote with the majority.
-const ROUNDS = 8;
 const VOTE_MS = 20_000;
 const RESULT_MS = 7_000;
 
@@ -25,7 +25,7 @@ function tally(room, g) {
   g.winners = Object.keys(counts).filter((id) => counts[id] === max);
   g.counts = counts;
   Object.entries(g.votes).forEach(([voter, t]) => { if (g.winners.includes(t)) room.addScore(voter, 1); });
-  if (g.winners.length) room.system(`👉 Most likely to ${g.prompt}: ${g.winners.map((id) => room.name(id)).join(' & ')}`);
+  if (g.winners.length) room.system(`👉 ${g.prompt} ${g.winners.map((id) => room.name(id)).join(' & ')}!`);
   g.phase = 'result';
   g.endsAt = Date.now() + RESULT_MS;
   room.setTimer(() => {
@@ -45,7 +45,13 @@ function tally(room, g) {
 module.exports = {
   title: 'Most Likely To',
   minPlayers: 3,
-  create: () => ({ round: 1, prompts: shuffle(MOST_LIKELY).slice(0, ROUNDS), votes: {} }),
+  // English prompts finish the sentence "Who's most likely to…"; Hinglish ones are full questions.
+  create: (room) => {
+    const lang = optChoice(room, 'lang', ['en', 'hi', 'mix'], 'en');
+    const en = MOST_LIKELY.map((p) => `Who’s most likely to ${p}?`);
+    const pool = lang === 'en' ? en : lang === 'hi' ? MOST_LIKELY_HI : [...en, ...MOST_LIKELY_HI];
+    return { round: 1, prompts: shuffle(pool).slice(0, optNum(room, 'rounds', [5, 8, 12], 8)), votes: {} };
+  },
   start: (room, g) => startRound(room, g),
   leave(room, g, pid) {
     delete g.votes[pid];

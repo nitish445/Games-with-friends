@@ -1,4 +1,11 @@
 module.exports = {
+  fake: require('./fake'),
+  antakshari: require('./antakshari'),
+  battleship: require('./battleship'),
+  wordchain: require('./wordchain'),
+  ludo: require('./ludo'),
+  tambola: require('./tambola'),
+  bluff: require('./bluff'),
   charades: require('./charades'),
   truthdare: require('./truthdare'),
   mafia: require('./mafia'),

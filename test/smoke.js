@@ -67,8 +67,8 @@ async function until(fn, label, ms = 3000) {
   assert.strictEqual(a.state.game.gains[a.pid], 2);
   assert.strictEqual(a.state.players.find((p) => p.id === a.pid).score, 2);
 
-  const start = async (type) => {
-    await a.emit('game:start', type);
+  const start = async (type, opts) => {
+    await a.emit('game:start', opts ? { type, opts } : type);
     await until(() => [a, b, c].every((p) => p.state.gameType === type && p.state.game), `${type} started`);
   };
   const score = (p) => a.state.players.find((x) => x.id === p.pid).score;
@@ -230,6 +230,145 @@ async function until(fn, label, ms = 3000) {
   a.s.emit('game:stop'); // no acknowledgement for this event
   d.s.emit('room:leave');
   await until(() => a.state.players.length === 3, 'dee left');
+
+  // --- Settings, custom words, Hinglish, teams
+  await start('scribble', { rounds: 2, drawTime: 60, words: 'samosa, auto rickshaw, chai', onlyCustom: true });
+  assert.strictEqual(a.state.game.rounds, 2, 'rounds setting applied');
+  assert.deepStrictEqual(a.state.opts.words, 'samosa, auto rickshaw, chai');
+  const sDrawer = byPid(a.state.game.drawer);
+  assert.ok(sDrawer.state.game.choices.every((w) => ['samosa', 'auto rickshaw', 'chai'].includes(w)), 'only custom words offered');
+  await start('mostlikely', { lang: 'hi', rounds: 5 });
+  assert.match(a.state.game.prompt, /^Kaun /, 'Hinglish prompt');
+  assert.strictEqual(a.state.game.rounds, 5);
+  await start('trivia', { pack: 'india', teams: true, rounds: 5 });
+  assert.ok(a.state.game.teams && Object.keys(a.state.game.teams).length === 3, 'trivia teams assigned');
+  assert.deepStrictEqual(a.state.game.teamScores, [0, 0]);
+
+  // --- Session leaderboard: banked when a game ends
+  a.s.emit('game:stop');
+  await until(() => !a.state.gameType, 'back to lobby');
+  assert.ok(Array.isArray(a.state.session) && a.state.session.length > 0, 'tonight’s leaderboard has entries');
+  assert.ok(a.state.session.every((e) => e.pts >= 0 && e.games >= 1));
+
+  // --- Reactions
+  let gotReact = null;
+  b.s.once('react', (r) => { gotReact = r; });
+  a.s.emit('react', '🔥');
+  await until(() => gotReact, 'reaction relayed');
+  assert.strictEqual(gotReact.emoji, '🔥'); assert.strictEqual(gotReact.name, 'Ann');
+  a.s.emit('react', '<script>');
+  await wait(100);
+
+  // --- Ludo
+  await start('ludo');
+  assert.strictEqual(a.state.game.seats.length, 3);
+  let moved = false;
+  for (let i = 0; i < 60 && !moved; i++) {
+    await until(() => !a.state.game.waiting, 'ludo pause over', 4000);
+    const g = a.state.game, cur = byPid(g.seats[g.turn]);
+    await until(() => cur.state.game.seats[cur.state.game.turn] === cur.pid && !cur.state.game.waiting, 'ludo turn', 4000);
+    const before = a.state.game.lastRoll?.rollId ?? 0;
+    if (cur.state.game.roll === null) cur.act({ type: 'roll' });
+    await until(() => (a.state.game.lastRoll?.rollId ?? 0) > before || cur.state.game.movable.length, 'rolled');
+    if (cur.state.game.movable.length) { cur.act({ type: 'move', token: cur.state.game.movable[0] }); await wait(60); }
+    moved = Object.values(a.state.game.tokens).some((t) => t.some((s) => s >= 0));
+    await wait(30);
+  }
+  assert.ok(moved, 'a ludo token left the yard (needs a 6)');
+
+  // --- Tambola
+  await start('tambola', { speed: 4 });
+  const ticket = a.state.game.ticket;
+  assert.strictEqual(ticket.flat().filter(Boolean).length, 15, '15 numbers per ticket');
+  a.act({ type: 'claim', prize: 'full' });
+  await until(() => score(a) < 0, 'bogey claim penalised');
+  await until(() => a.state.game.called.length >= 1, 'first number called', 6000);
+  const n1 = a.state.game.called[0];
+  const onTicket = ticket.flat().includes(n1);
+  const owner = [a, b, c].find((p) => p.state.game.ticket.flat().includes(n1));
+  if (owner) {
+    owner.act({ type: 'mark', n: n1 });
+    await until(() => owner.state.game.marks.includes(n1), 'marked a called number');
+  }
+  const notCalled = ticket.flat().find((n) => n && !a.state.game.called.includes(n));
+  a.act({ type: 'mark', n: notCalled });
+  await wait(100);
+  assert.ok(!a.state.game.marks.includes(notCalled), 'cannot mark uncalled numbers');
+  void onTicket;
+
+  // --- Bluff
+  await start('bluff');
+  const bTotal = Object.values(a.state.game.counts).reduce((x, y) => x + y, 0);
+  assert.strictEqual(bTotal, 52, 'whole deck dealt');
+  const bp = byPid(a.state.game.seats[a.state.game.turn]);
+  const liar = bp.state.game.hand.find((x) => x.rank !== 'A') || bp.state.game.hand[0];
+  bp.act({ type: 'play', cards: [liar.id] });
+  await until(() => a.state.game.phase === 'call', 'bluff claim');
+  const callerB = [a, b, c].find((p) => p !== bp);
+  callerB.act({ type: 'call' });
+  await until(() => a.state.game.phase === 'reveal', 'bluff reveal');
+  assert.strictEqual(a.state.game.reveal.lie, liar.rank !== 'A');
+  assert.strictEqual(a.state.game.reveal.loser, liar.rank !== 'A' ? bp.pid : callerB.pid, 'right player picks up the pile');
+
+  // --- Fake Answers
+  await start('fake');
+  a.act({ type: 'fake', text: 'banana' }); b.act({ type: 'fake', text: 'potato' });
+  await wait(60);
+  assert.strictEqual(a.state.game.phase, 'write');
+  c.act({ type: 'fake', text: 'banana' }); // duplicate fakes merge
+  await until(() => a.state.game.phase === 'pick', 'fake pick phase');
+  assert.strictEqual(a.state.game.options.length, 3, 'real + 2 merged fakes');
+  const realIdx = (p) => p.state.game.options.find((o) => !o.mine && o.text !== 'banana' && o.text !== 'potato');
+  b.act({ type: 'pick', i: a.state.game.options.find((o) => o.text === 'banana').i }); // b fooled by a & c
+  a.act({ type: 'pick', i: realIdx(a).i });
+  c.act({ type: 'pick', i: c.state.game.options.find((o) => o.text === 'potato').i }); // c fooled by b
+  await until(() => a.state.game.phase === 'reveal', 'fake reveal');
+  assert.strictEqual(a.state.game.gains[a.pid], 3 + 2, 'found truth (+3) and fooled b (+2)');
+  assert.strictEqual(a.state.game.gains[b.pid], 2, 'b fooled c');
+
+  // --- Antakshari
+  await start('antakshari');
+  const singer = byPid(a.state.game.singer), L = a.state.game.letter;
+  singer.act({ type: 'sing', line: 'Zzz wrong letter' });
+  await wait(80);
+  assert.strictEqual(a.state.game.phase, 'sing', 'wrong first letter rejected');
+  singer.act({ type: 'sing', line: `${L}umein dekha toh ye jaana sanam` });
+  await until(() => a.state.game.phase === 'judge', 'judging');
+  [a, b, c].filter((p) => p !== singer).forEach((p) => p.act({ type: 'vote', ok: true }));
+  await until(() => a.state.game.history.length === 1 && a.state.game.phase === 'sing', 'next singer');
+  assert.strictEqual(a.state.game.letter, 'M', 'next letter = last letter of the line');
+  assert.strictEqual(score(singer), 10);
+
+  // --- Battleship
+  await start('battleship');
+  const [s1, s2] = a.state.game.seats.map(byPid);
+  const ships = s1.state.game.boards[s1.pid].filter((v) => v === 'ship').length;
+  assert.strictEqual(ships, 17, 'fleet of 5 ships = 17 squares');
+  assert.ok(!s1.state.game.boards[s2.pid].includes('ship'), 'enemy ships hidden');
+  s1.act({ type: 'ready' }); s2.act({ type: 'ready' });
+  await until(() => a.state.game.phase === 'play', 'battle begins');
+  const shooter = byPid(a.state.game.seats[a.state.game.turn]);
+  const bsTarget = a.state.game.seats.find((id) => id !== shooter.pid);
+  const hitCell = byPid(bsTarget).state.game.boards[bsTarget].indexOf('ship');
+  shooter.act({ type: 'fire', cell: hitCell });
+  await until(() => a.state.game.last?.cell === hitCell, 'shot fired');
+  assert.ok(a.state.game.last.hit, 'hit registered');
+  assert.strictEqual(a.state.game.seats[a.state.game.turn], shooter.pid, 'a hit fires again');
+
+  // --- Word Chain
+  await start('wordchain', { lives: 1 });
+  const w1 = byPid(a.state.game.current), letter = a.state.game.letter.toLowerCase();
+  w1.act({ type: 'word', word: `${letter}ango` });
+  await until(() => a.state.game.phase === 'check', 'word check');
+  [a, b, c].filter((p) => p !== w1).forEach((p) => p.act({ type: 'ok' }));
+  await until(() => a.state.game.chain.length === 1, 'word accepted');
+  assert.strictEqual(a.state.game.letter, 'O');
+  const w2 = byPid(a.state.game.current);
+  assert.notStrictEqual(w2, w1, 'next player');
+  w2.act({ type: 'word', word: 'oxqzt' });
+  await until(() => a.state.game.phase === 'check', 'second word check');
+  [a, b, c].filter((p) => p !== w2).forEach((p) => p.act({ type: 'object' }));
+  await until(() => a.state.game.lives[w2.pid] === 0, 'voted not-a-word loses a life');
 
   // --- Imposter
   await a.emit('game:start', 'imposter');

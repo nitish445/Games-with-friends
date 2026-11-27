@@ -18,6 +18,8 @@ class Room {
     this.timers = new Set(); // game timers, cleared whenever a game ends
     this.onEmpty = onEmpty;
     this.msgId = 0;
+    this.opts = {}; // host's settings for the current game
+    this.session = new Map(); // tonight's leaderboard: pid -> { name, color, pts, wins, games }
   }
 
   player(id) { return this.players.find((p) => p.id === id); }
@@ -61,18 +63,55 @@ class Room {
       me: pid,
       players: this.players.map(({ id, name, color, score, connected }) => ({ id, name, color, score, connected })),
       gameType: this.gameType,
+      opts: this.opts,
+      session: [...this.session.entries()]
+        .map(([id, v]) => ({ id, ...v }))
+        .sort((a, b) => b.pts - a.pts || b.wins - a.wins),
       game: mod && this.game ? mod.view(this, this.game, pid) : null,
     };
   }
 
+  // Add the finished game to tonight's leaderboard: 3/2/1 points for 1st/2nd/3rd, and a win for 1st.
+  bankGame() {
+    if (!this.game || this.banked) return;
+    this.banked = true;
+    const scored = this.players.filter((p) => p.score > 0).sort((a, b) => b.score - a.score);
+    if (!scored.length) return;
+    const ranks = [];
+    scored.forEach((p, i) => { ranks.push(i > 0 && p.score === scored[i - 1].score ? ranks[i - 1] : i); });
+    (this.gamePlayers || []).forEach((id) => {
+      const p = this.player(id);
+      if (!p) return;
+      const e = this.session.get(id) || { name: p.name, color: p.color, pts: 0, wins: 0, games: 0 };
+      e.name = p.name; e.color = p.color; e.games++;
+      this.session.set(id, e);
+    });
+    scored.forEach((p, i) => {
+      const e = this.session.get(p.id) || { name: p.name, color: p.color, pts: 0, wins: 0, games: 1 };
+      e.pts += [3, 2, 1][ranks[i]] || 0;
+      if (ranks[i] === 0) e.wins++;
+      this.session.set(p.id, e);
+    });
+  }
+
   broadcast() { this.connected().forEach((p) => this.emitTo(p.id, 'room:state', this.view(p.id))); }
 
-  startGame(type) {
+  startGame(type, opts = {}) {
     const mod = games[type];
     if (!mod) return 'Unknown game';
     if (this.connected().length < mod.minPlayers) return `${mod.title} needs at least ${mod.minPlayers} players`;
+    this.bankGame();
     this.clearTimers();
     this.players.forEach((p) => { p.score = 0; });
+    // Settings are plain short values; each game validates the ones it uses.
+    this.opts = {};
+    if (opts && typeof opts === 'object') {
+      for (const [k, v] of Object.entries(opts).slice(0, 20)) {
+        if (/^[a-zA-Z]{1,20}$/.test(k) && ['string', 'number', 'boolean'].includes(typeof v)) this.opts[k] = typeof v === 'string' ? v.slice(0, 3000) : v;
+      }
+    }
+    this.banked = false;
+    this.gamePlayers = this.connectedIds();
     this.gameType = type;
     this.game = mod.create(this);
     this.system(`🎮 ${mod.title} started!`, 'good');
@@ -82,6 +121,7 @@ class Room {
   }
 
   stopGame() {
+    this.bankGame();
     this.clearTimers();
     this.gameType = null;
     this.game = null;
@@ -192,11 +232,23 @@ class RoomManager {
       room.chat({ from: pid, name: p.name, color: p.color, text: t });
     });
 
-    socket.on('game:start', (type, cb) => {
+    socket.on('game:start', (arg, cb) => {
       const { room, pid } = socket.data;
       if (!room || room.hostId !== pid) return reply(cb, { error: 'Only the host can start a game' });
-      const error = room.startGame(String(type));
+      const type = typeof arg === 'string' ? arg : String(arg?.type || '');
+      const error = room.startGame(type, typeof arg === 'object' ? arg.opts : {});
       reply(cb, error ? { error } : { ok: true });
+    });
+
+    // Emoji reactions float across everyone's screen.
+    const REACTIONS = ['😂', '🔥', '😱', '👏', '❤️', '💀', '🤯', '🎉'];
+    let lastReact = 0;
+    socket.on('react', (emoji) => {
+      const { room, pid } = socket.data;
+      if (!room || !REACTIONS.includes(emoji) || Date.now() - lastReact < 250) return;
+      lastReact = Date.now();
+      const p = room.player(pid);
+      room.emitAll('react', { emoji, name: p?.name, color: p?.color });
     });
 
     socket.on('game:stop', () => {

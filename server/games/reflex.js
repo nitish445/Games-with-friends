@@ -1,8 +1,7 @@
-const { standings } = require('./util');
+const { standings, optNum } = require('./util');
 
 // Wait for green, then click as fast as you can. Clicking early gets you nothing for that round.
 // Reaction time is measured on each player's own device, so network lag doesn't matter.
-const ROUNDS = 5;
 const GO_MS = 3_000;
 const RESULT_MS = 4_000;
 const POINTS = [5, 3, 2, 1];
@@ -30,7 +29,7 @@ function resolve(room, g) {
   g.phase = 'result';
   g.endsAt = Date.now() + RESULT_MS;
   room.setTimer(() => {
-    if (g.round >= ROUNDS) {
+    if (g.round >= g.rounds) {
       g.phase = 'over';
       g.results = standings(room);
       room.system(`🏆 ${g.results[0]?.name} has the fastest reflexes!`, 'good');
@@ -46,7 +45,7 @@ function resolve(room, g) {
 module.exports = {
   title: 'Reflex',
   minPlayers: 1,
-  create: () => ({ round: 1, rounds: ROUNDS, phase: 'wait', clicks: {}, goId: 0 }),
+  create: (room) => ({ round: 1, rounds: optNum(room, 'rounds', [3, 5, 10], 5), phase: 'wait', clicks: {}, goId: 0 }),
   start: (room, g) => startRound(room, g),
   leave(room, g) {
     if (g.phase === 'go' && room.connectedIds().every((id) => g.clicks[id])) resolve(room, g);

@@ -7,12 +7,14 @@
       mount(c, a) { app = a; el = c; },
       highlight: (g) => (g?.actor ? [g.actor] : []),
       tag(g, id) {
-        if (!g || g.phase === 'over') return '';
+        if (!g || g.phase === 'over') return g?.teams ? ['🔴', '🔵'][g.teams[id]] || '' : '';
         if (id === g.actor) return '🎭 acting';
+        if (g.teams && g.guessed.includes(id)) return `${['🔴', '🔵'][g.teams[id]]} ✅ got it`;
+        if (g.teams) return ['🔴 Red', '🔵 Blue'][g.teams[id]] || '';
         return g.guessed.includes(id) ? '✅ got it' : '';
       },
       update(g) {
-        if (g.phase === 'over') { el.innerHTML = app.resultsHtml(g.results, '🏆 Charades champions'); app.bindResults(el); return; }
+        if (g.phase === 'over') { el.innerHTML = app.teamBar(g.teams, g.teamScores) + app.resultsHtml(g.results, '🏆 Charades champions'); app.bindResults(el); return; }
         const me = app.pid, actor = app.pname(g.actor), isActor = g.actor === me;
         const spaced = (t) => app.esc(t).replace(/ /g, '&nbsp;&nbsp;&nbsp;').split('').join('');
         let body = '';
@@ -28,7 +30,9 @@
             ? `<div class="ch-title ${isActor && g.phase === 'act' ? 'pinned' : ''}"><small>${g.phase === 'reveal' ? 'It was' : `Act this (${app.esc(g.category)}):`}</small>${app.esc(g.title)}</div>`
             : g.knows
               ? `<div class="ch-title got"><small>You got it! 🎉</small>${app.esc(g.title)}</div>`
-              : `<div class="ch-title mask"><small>${app.esc(g.category)} · ${g.words} word${g.words > 1 ? 's' : ''} · guess in chat 👇</small>${spaced(g.title)}</div>`;
+              : g.canGuess
+                ? `<div class="ch-title mask"><small>${app.esc(g.category)} · ${g.words} word${g.words > 1 ? 's' : ''} · guess in chat 👇</small>${spaced(g.title)}</div>`
+                : `<div class="ch-title mask"><small>Other team’s turn: watch and wait 👀 · ${g.words} word${g.words > 1 ? 's' : ''}</small>${spaced(g.title)}</div>`;
           const hintSign = latest ? `<div class="ch-sign ${fresh ? 'pop' : ''}" data-hint-at="${latest.at}">${app.esc(latest.label)}</div>` : '';
           const history = g.hints.length > 1 ? `<div class="ch-history">${g.hints.slice(0, -1).reverse().map((h) => `<span>${app.esc(h.label)}</span>`).join('')}</div>` : '';
           let controls = '';
@@ -48,7 +52,7 @@
           }
           body = `${titleBox}${hintSign}${history}${controls}`;
         }
-        el.innerHTML = `<div class="charades">
+        el.innerHTML = `<div class="charades">${app.teamBar(g.teams, g.teamScores)}
           <p class="status">Round ${g.round}/${g.rounds} · ${actor}${isActor ? ' (you)' : ''} ${g.phase === 'over' ? '' : app.timer(g.endsAt)}</p>${body}</div>`;
         el.querySelectorAll('[data-choose]').forEach((b) => (b.onclick = () => app.action({ type: 'choose', index: Number(b.dataset.choose) })));
         el.querySelectorAll('[data-hint]').forEach((b) => (b.onclick = () => app.action({ type: 'hint', kind: b.dataset.hint, n: Number(b.dataset.n) || undefined })));
@@ -112,6 +116,7 @@
           // Animate the spin from where the bottle was to where the server says it lands.
           requestAnimationFrame(() => {
             bottle.style.transition = shownAngle === null ? 'none' : 'transform 3s cubic-bezier(.15,.7,.2,1)';
+            if (shownAngle !== null) Sfx.play('spin');
             bottle.style.transform = `translate(-50%,-50%) rotate(${g.spinAngle}deg)`;
             shownAngle = g.spinAngle;
           });

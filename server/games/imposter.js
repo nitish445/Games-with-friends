@@ -1,9 +1,8 @@
 const { IMPOSTER_PACKS } = require('./words');
-const { pick, shuffle, normalize, standings } = require('./util');
+const { pick, shuffle, normalize, standings, optNum } = require('./util');
 
 // Everyone gets the secret word except the imposter, who only knows the category.
 // Players take turns giving one-word clues, then vote on who they think the imposter is.
-const CLUE_ROUNDS = 2;
 const CLUE_MS = 30_000;
 const VOTE_MS = 45_000;
 const GUESS_MS = 25_000;
@@ -12,8 +11,8 @@ const alive = (room, g) => g.order.filter((id) => room.player(id)?.connected);
 
 function nextClue(room, g) {
   room.clearTimers();
-  while (g.clueIdx < g.order.length * CLUE_ROUNDS && !room.player(g.order[g.clueIdx % g.order.length])?.connected) g.clueIdx++;
-  if (g.clueIdx >= g.order.length * CLUE_ROUNDS) return startVote(room, g);
+  while (g.clueIdx < g.order.length * g.clueRounds && !room.player(g.order[g.clueIdx % g.order.length])?.connected) g.clueIdx++;
+  if (g.clueIdx >= g.order.length * g.clueRounds) return startVote(room, g);
   g.phase = 'clue';
   g.current = g.order[g.clueIdx % g.order.length];
   g.endsAt = Date.now() + CLUE_MS;
@@ -86,7 +85,7 @@ module.exports = {
     const order = shuffle(room.connectedIds());
     return {
       category, word: pick(IMPOSTER_PACKS[category]), order, imposter: pick(order),
-      phase: 'clue', clueIdx: 0, clues: [], votes: {}, current: null,
+      phase: 'clue', clueIdx: 0, clues: [], votes: {}, current: null, clueRounds: optNum(room, 'rounds', [1, 2, 3], 2),
     };
   },
 
@@ -142,7 +141,7 @@ module.exports = {
       order: g.order,
       current: g.current,
       clues: g.clues,
-      clueRounds: CLUE_ROUNDS,
+      clueRounds: g.clueRounds,
       endsAt: g.endsAt,
       voted: Object.keys(g.votes),
       myVote: g.votes[pid] || null,

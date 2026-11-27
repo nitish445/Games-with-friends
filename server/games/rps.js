@@ -1,7 +1,6 @@
-const { standings } = require('./util');
+const { standings, optNum } = require('./util');
 
 // Everyone picks at once; you score a point for every player you beat.
-const ROUNDS = 5;
 const PICK_MS = 10_000;
 const RESULT_MS = 5_000;
 const BEATS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
@@ -27,7 +26,7 @@ function resolve(room, g) {
   g.phase = 'result';
   g.endsAt = Date.now() + RESULT_MS;
   room.setTimer(() => {
-    if (g.round >= ROUNDS) {
+    if (g.round >= g.rounds) {
       g.phase = 'over';
       g.results = standings(room);
       room.system(`🏆 ${g.results[0]?.name} wins RPS Showdown!`, 'good');
@@ -43,7 +42,7 @@ function resolve(room, g) {
 module.exports = {
   title: 'RPS Showdown',
   minPlayers: 2,
-  create: () => ({ round: 1, rounds: ROUNDS, phase: 'pick', picks: {}, gains: {} }),
+  create: (room) => ({ round: 1, rounds: optNum(room, 'rounds', [3, 5, 10], 5), phase: 'pick', picks: {}, gains: {} }),
   start: (room, g) => startRound(room, g),
   leave(room, g, pid) {
     delete g.picks[pid];

@@ -2,7 +2,7 @@
 (() => {
   // ---------- Color Clash ----------
   (() => {
-    let app, el, pendingWild = null;
+    let app, el, pendingWild = null, lastTop = null;
     const SYM = { skip: '⊘', reverse: '⇄', draw2: '+2', wild: '✦', wild4: '+4' };
     const card = (c, extra = '') => `<div class="cc-card ${c.color} ${extra}" ${extra.includes('can') ? `data-card="${c.id}"` : ''}>
       <span class="cc-corner">${SYM[c.value] || c.value}</span><span class="cc-mid">${SYM[c.value] || c.value}</span></div>`;
@@ -13,6 +13,7 @@
       update(g) {
         if (g.phase === 'over') { el.innerHTML = app.resultsHtml(g.results, `🏆 ${app.pname(g.winner)} wins the round!`); app.bindResults(el); return; }
         const me = app.pid, cur = g.seats[g.turn], myTurn = cur === me;
+        if (lastTop !== g.top.id) { if (lastTop !== null) Sfx.play('card'); lastTop = g.top.id; }
         const opp = g.seats.map((id) => `<div class="cc-opp ${id === cur ? 'turn' : ''}">${app.avatar(app.player(id), 26)}<span>${app.pname(id)}${id === me ? ' (you)' : ''}</span>
           <b class="${g.counts[id] === 1 ? 'one' : ''}">🂠 ${g.counts[id]}</b></div>`).join(`<span class="cc-dir">${g.dir === 1 ? '➜' : '⬅'}</span>`);
         const hand = g.hand.map((c) => card(c, g.playable.includes(c.id) ? 'can' : myTurn ? 'dim' : '')).join('');
@@ -113,6 +114,7 @@
         // Animate the latest move: walk to the landing square, then slide down the snake / up the ladder.
         if (g.last && g.last.rollId !== lastRoll) {
           lastRoll = g.last.rollId;
+          Sfx.play('dice');
           const { id, landed, to, via } = g.last;
           shown[id] = landed;
           placeTokens(g);

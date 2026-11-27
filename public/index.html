@@ -45,8 +45,9 @@
       <div class="brand">🎲 <span>Games with Friends</span></div>
       <div class="room-code">
         <span>Room</span> <strong id="roomCode">----</strong>
-        <button id="copyLink" class="btn small"><span class="long-label">Copy invite link</span><span class="short-label">🔗 Invite</span></button>
+        <button id="copyLink" class="btn small"><span class="long-label">Copy invite link</span><span class="short-label">🔗<span class="inv-word"> Invite</span></span></button>
       </div>
+      <button id="muteBtn" class="btn small ghost icon-btn" aria-label="Sound on or off">🔊</button>
       <button id="leaveBtn" class="btn small ghost">Leave</button>
     </header>
     <div id="playerStrip" class="player-strip" aria-label="Players"></div>
@@ -61,12 +62,15 @@
           <button id="stopBtn" class="btn small ghost">End game</button>
         </div>
         <div id="stage"></div>
+        <div id="reactLayer" class="react-layer" aria-hidden="true"></div>
       </section>
       <aside class="chat panel">
         <h2 id="chatTitle">Chat</h2>
         <ul id="chatLog"></ul>
+        <div id="reactBar" class="react-bar hidden"></div>
         <form id="chatForm">
           <input id="chatInput" maxlength="200" placeholder="Say something…" autocomplete="off" enterkeyhint="send" />
+          <button type="button" id="reactBtn" class="react-btn" aria-label="Send a reaction">😀</button>
           <button type="button" id="chatToggle" class="chat-toggle" aria-label="Show or hide chat messages">💬<span id="chatBadge" class="badge hidden"></span></button>
         </form>
       </aside>
@@ -74,10 +78,12 @@
   </main>
 
   <div id="toast" class="toast"></div>
+  <div id="sheet" class="sheet hidden"></div>
 
   <!-- Present only when the Node server is running; on static hosting (Vercel) the app uses peer-to-peer mode. -->
   <script src="socket.io/socket.io.js"></script>
   <script src="js/p2p.bundle.js"></script>
+  <script src="js/sfx.js"></script>
   <script src="js/app.js"></script>
   <script src="js/games/scribble.js"></script>
   <script src="js/games/imposter.js"></script>
@@ -88,6 +94,8 @@
   <script src="js/games/board.js"></script>
   <script src="js/games/fun.js"></script>
   <script src="js/games/cards.js"></script>
+  <script src="js/games/classic.js"></script>
+  <script src="js/games/more.js"></script>
   <script>App.boot();</script>
 </body>
 </html>

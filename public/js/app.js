@@ -3,24 +3,57 @@
   const $ = (sel) => document.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  // Settings the host can pick before starting. Keys must match what each server game reads.
+  const S = {
+    rounds: (values, def, label = 'Rounds') => ({ key: 'rounds', label, type: 'choice', values, def }),
+    lang: { key: 'lang', label: 'Language', type: 'choice', values: ['en', 'hi', 'mix'], labels: { en: 'English', hi: 'Hinglish', mix: 'Mix' }, def: 'en' },
+    teams: { key: 'teams', label: 'Play in teams (🔴 Red vs 🔵 Blue)', type: 'bool' },
+  };
   const GAMES = [
-    { cat: 'party', type: 'charades', emoji: '🎭', title: 'Dumb Charades', min: 2, desc: 'Act out a movie on your video call, no talking! Everyone else guesses in chat.' },
-    { cat: 'party', type: 'truthdare', emoji: '🍾', title: 'Truth or Dare', min: 2, desc: 'Spin the bottle! Whoever it picks chooses Truth or Dare… or chickens out 🐔' },
-    { cat: 'party', type: 'mafia', emoji: '🔪', title: 'Mafia', min: 4, desc: 'Secret roles. The Mafia strike at night; the town argues and votes by day.' },
-    { cat: 'party', type: 'scribble', emoji: '✏️', title: 'Scribble', min: 2, desc: 'One player draws, everyone else races to guess the word in chat.' },
-    { cat: 'party', type: 'imposter', emoji: '🕵️', title: 'Imposter', min: 3, desc: 'Everyone knows the secret word, except one. Give clues, then vote out the imposter.' },
-    { cat: 'party', type: 'neverhave', emoji: '🙋', title: 'Never Have I Ever', min: 2, desc: 'Answer secretly, then the big reveal: who has done it? 👀' },
-    { cat: 'party', type: 'mostlikely', emoji: '👉', title: 'Most Likely To', min: 3, desc: 'Who’s most likely to…? Vote for a friend and score by matching the crowd.' },
+    { cat: 'party', type: 'charades', emoji: '🎭', title: 'Dumb Charades', min: 2, desc: 'Act out a movie on your video call, no talking! Everyone else guesses in chat.',
+      settings: [S.rounds([1, 2, 3], 2), { key: 'actTime', label: 'Acting time', type: 'choice', values: [60, 100, 150], unit: 's', def: 100 },
+        { key: 'category', label: 'What to act', type: 'choice', values: ['all', 'Bollywood', 'Hollywood', 'Actions'], labels: { all: 'Everything' }, def: 'all' },
+        S.teams, { key: 'words', label: 'Your own titles (one per line or comma-separated)', type: 'text', placeholder: 'e.g. Rahul’s wedding dance, Our Goa trip' },
+        { key: 'onlyCustom', label: 'Use only my titles', type: 'bool' }] },
+    { cat: 'party', type: 'truthdare', emoji: '🍾', title: 'Truth or Dare', min: 2, desc: 'Spin the bottle! Whoever it picks chooses Truth or Dare… or chickens out 🐔',
+      settings: [S.rounds([10, 15, 25], 15, 'Spins'), S.lang,
+        { key: 'truths', label: 'Your own truths', type: 'text', placeholder: 'One per line' },
+        { key: 'dares', label: 'Your own dares', type: 'text', placeholder: 'One per line' }] },
+    { cat: 'party', type: 'mafia', emoji: '🔪', title: 'Mafia', min: 4, desc: 'Secret roles. The Mafia strike at night; the town argues and votes by day.',
+      settings: [{ key: 'dayTime', label: 'Discussion time', type: 'choice', values: [60, 120, 180], unit: 's', def: 120 }] },
+    { cat: 'party', type: 'antakshari', emoji: '🎵', title: 'Antakshari', min: 2, desc: 'Sing a song starting with the last letter of the previous one! Others vote if it counts.',
+      settings: [S.rounds([10, 20, 30], 20, 'Turns'), { key: 'time', label: 'Time to start singing', type: 'choice', values: [20, 30, 45], unit: 's', def: 30 }] },
+    { cat: 'party', type: 'fake', emoji: '🤥', title: 'Fake Answers', min: 3, desc: 'Write a fake answer to a weird question, then spot the real one. Fool your friends!',
+      settings: [S.rounds([3, 5, 8], 5)] },
+    { cat: 'party', type: 'scribble', emoji: '✏️', title: 'Scribble', min: 2, desc: 'One player draws, everyone else races to guess the word in chat.',
+      settings: [S.rounds([2, 3, 4, 5], 3), { key: 'drawTime', label: 'Drawing time', type: 'choice', values: [60, 80, 120], unit: 's', def: 80 },
+        { key: 'words', label: 'Your own words', type: 'text', placeholder: 'e.g. samosa, auto rickshaw, our teacher' },
+        { key: 'onlyCustom', label: 'Use only my words', type: 'bool' }] },
+    { cat: 'party', type: 'imposter', emoji: '🕵️', title: 'Imposter', min: 3, desc: 'Everyone knows the secret word, except one. Give clues, then vote out the imposter.',
+      settings: [S.rounds([1, 2, 3], 2, 'Clue rounds')] },
+    { cat: 'party', type: 'neverhave', emoji: '🙋', title: 'Never Have I Ever', min: 2, desc: 'Answer secretly, then the big reveal: who has done it? 👀',
+      settings: [S.rounds([8, 12, 20], 12), S.lang] },
+    { cat: 'party', type: 'mostlikely', emoji: '👉', title: 'Most Likely To', min: 3, desc: 'Who’s most likely to…? Vote for a friend and score by matching the crowd.',
+      settings: [S.rounds([5, 8, 12], 8), S.lang] },
+    { cat: 'party', type: 'wordchain', emoji: '🔤', title: 'Word Chain', min: 2, desc: 'Say a word starting with the last letter of the previous one, before the timer runs out!',
+      settings: [{ key: 'time', label: 'Starting time per word', type: 'choice', values: [10, 15, 20], unit: 's', def: 15 }, { key: 'lives', label: 'Lives', type: 'choice', values: [1, 2, 3], def: 3 }] },
+    { cat: 'board', type: 'ludo', emoji: '🎲', title: 'Ludo', min: 2, desc: 'The classic! Roll a 6 to come out, capture opponents, race all 4 tokens home.' },
+    { cat: 'board', type: 'tambola', emoji: '🎟️', title: 'Tambola', min: 1, desc: 'Housie! Mark called numbers on your ticket and claim Early Five, Lines and Full House.',
+      settings: [{ key: 'speed', label: 'Seconds between numbers', type: 'choice', values: [4, 6, 9], unit: 's', def: 6 }, { key: 'autoMark', label: 'Auto-mark my ticket', type: 'bool' }] },
+    { cat: 'board', type: 'bluff', emoji: '🂡', title: 'Bluff', min: 2, desc: 'Play cards face-down and claim what they are. Call “Bluff!” if you think someone’s lying.' },
     { cat: 'board', type: 'colorclash', emoji: '🌈', title: 'Color Clash', min: 2, desc: 'The colour-matching card game: Skip, Reverse, +2, Wild +4. Empty your hand first!' },
+    { cat: 'board', type: 'battleship', emoji: '🚢', title: 'Battleship', min: 2, desc: 'Hide your fleet, then take turns firing at your opponent’s grid. Sink them all!' },
     { cat: 'board', type: 'snakes', emoji: '🐍', title: 'Snakes & Ladders', min: 2, desc: 'Roll the dice, climb ladders, dodge snakes. First to 100 wins.' },
     { cat: 'board', type: 'tictactoe', emoji: '❌', title: 'Tic-Tac-Toe', min: 2, desc: 'Classic 1v1. With more players, winner stays on.' },
     { cat: 'board', type: 'connect4', emoji: '🔴', title: 'Connect Four', min: 2, desc: 'Drop discs, connect four in a row. Winner stays on.' },
     { cat: 'board', type: 'dots', emoji: '🟦', title: 'Dots & Boxes', min: 2, desc: '2–4 players draw lines. Close a box to score and go again.' },
     { cat: 'board', type: 'memory', emoji: '🃏', title: 'Memory Match', min: 2, desc: 'Take turns flipping cards. Find a pair to score and flip again.' },
-    { cat: 'quick', type: 'trivia', emoji: '🧠', title: 'Trivia Quiz', min: 1, desc: '10 questions, everyone answers at once. Faster correct answers score more.' },
-    { cat: 'quick', type: 'typing', emoji: '⌨️', title: 'Typing Race', min: 1, desc: 'Race to type the sentence perfectly. Live progress bars and WPM.' },
-    { cat: 'quick', type: 'reflex', emoji: '⚡', title: 'Reflex', min: 1, desc: 'Wait for green, then tap! Fastest reactions win; jump early and you’re out.' },
-    { cat: 'quick', type: 'rps', emoji: '✊', title: 'RPS Showdown', min: 2, desc: 'Everyone throws at once. Score a point for every player you beat.' },
+    { cat: 'quick', type: 'trivia', emoji: '🧠', title: 'Trivia Quiz', min: 1, desc: 'Everyone answers at once. Faster correct answers score more.',
+      settings: [S.rounds([5, 10, 15], 10, 'Questions'), { key: 'pack', label: 'Questions', type: 'choice', values: ['general', 'india'], labels: { general: 'General (English)', india: 'India (Hinglish)' }, def: 'general' },
+        { key: 'time', label: 'Time per question', type: 'choice', values: [10, 15, 20], unit: 's', def: 15 }, S.teams] },
+    { cat: 'quick', type: 'typing', emoji: '⌨️', title: 'Typing Race', min: 1, desc: 'Race to type the sentence perfectly. Live progress bars and WPM.', settings: [S.rounds([1, 3, 5], 3)] },
+    { cat: 'quick', type: 'reflex', emoji: '⚡', title: 'Reflex', min: 1, desc: 'Wait for green, then tap! Fastest reactions win; jump early and you’re out.', settings: [S.rounds([3, 5, 10], 5)] },
+    { cat: 'quick', type: 'rps', emoji: '✊', title: 'RPS Showdown', min: 2, desc: 'Everyone throws at once. Score a point for every player you beat.', settings: [S.rounds([3, 5, 10], 5)] },
   ];
   const CATS = { party: '🎉 Party games', board: '🎲 Board & card games', quick: '⚡ Quick games' };
 
@@ -64,6 +97,13 @@
       return `<span class="avatar" style="background:${p.color};width:${size}px;height:${size}px">${esc(p.name[0]?.toUpperCase() || '?')}</span>`;
     },
     timer(endsAt) { return `<span class="timer" data-ends="${endsAt}"></span>`; },
+    // 🔴 Red 120 · 🔵 Blue 90, with "(your team)".
+    teamBar(teams, scores) {
+      if (!teams || !scores) return '';
+      const mine = teams[this.pid];
+      const lead = scores[0] === scores[1] ? -1 : scores[0] > scores[1] ? 0 : 1;
+      return `<div class="team-bar">${['🔴 Red', '🔵 Blue'].map((n, i) => `<span class="team-pill t${i} ${lead === i ? 'lead' : ''}">${n} ${scores[i]}${mine === i ? ' · you' : ''}</span>`).join('')}</div>`;
+    },
     // Shared "game over" panel with host controls.
     resultsHtml(results, title) {
       const medals = ['🥇', '🥈', '🥉'];
@@ -78,8 +118,66 @@
       el.querySelector('[data-again]')?.addEventListener('click', () => this.startGame(this.state.gameType));
       el.querySelector('[data-lobby]')?.addEventListener('click', () => this.socket?.emit('game:stop'));
     },
-    startGame(type) {
-      this.socket.emit('game:start', type, (res) => res?.error && this.toast(res.error));
+    // Start with the host's saved settings for this game (used by "Play again" too).
+    startGame(type, opts) {
+      const settings = opts ?? this.savedSettings(type);
+      this.socket.emit('game:start', { type, opts: settings }, (res) => res?.error && this.toast(res.error));
+    },
+    savedSettings(type) {
+      try { return JSON.parse(localStorage.getItem(`gwf-set-${type}`) || '{}'); } catch { return {}; }
+    },
+
+    // Settings sheet shown to the host before starting a game that has options.
+    openSettings(type) {
+      const g = GAMES.find((x) => x.type === type);
+      if (!g.settings?.length) return this.startGame(type, {});
+      const saved = this.savedSettings(type);
+      const val = (f) => (f.key in saved ? saved[f.key] : f.def ?? (f.type === 'bool' ? false : ''));
+      const field = (f) => {
+        if (f.type === 'choice') {
+          return `<div class="set-field"><span>${f.label}</span><div class="seg" data-key="${f.key}">${f.values.map((v) => `
+            <button type="button" class="${String(val(f)) === String(v) ? 'on' : ''}" data-v="${esc(v)}">${esc(f.labels?.[v] ?? v)}${f.unit || ''}</button>`).join('')}</div></div>`;
+        }
+        if (f.type === 'bool') return `<label class="set-field set-bool"><input type="checkbox" data-key="${f.key}" ${val(f) ? 'checked' : ''}/><span>${f.label}</span></label>`;
+        return `<label class="set-field"><span>${f.label}</span><textarea data-key="${f.key}" rows="2" maxlength="3000" placeholder="${esc(f.placeholder || '')}">${esc(val(f))}</textarea></label>`;
+      };
+      const sheet = $('#sheet');
+      sheet.innerHTML = `<div class="sheet-card" role="dialog" aria-label="${esc(g.title)} settings">
+        <div class="sheet-head"><span class="emoji">${g.emoji}</span><div><h3>${g.title}</h3><p>${g.desc}</p></div></div>
+        <div class="sheet-body">${g.settings.map(field).join('')}</div>
+        <div class="sheet-actions"><button class="btn ghost" data-cancel>Cancel</button><button class="btn primary" data-go>Start ▶</button></div></div>`;
+      sheet.classList.remove('hidden');
+      sheet.querySelectorAll('.seg button').forEach((b) => (b.onclick = () => {
+        b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+      }));
+      const close = () => { sheet.classList.add('hidden'); sheet.innerHTML = ''; };
+      sheet.querySelector('[data-cancel]').onclick = close;
+      sheet.onclick = (e) => { if (e.target === sheet) close(); };
+      sheet.querySelector('[data-go]').onclick = () => {
+        const opts = {};
+        g.settings.forEach((f) => {
+          if (f.type === 'choice') {
+            const v = sheet.querySelector(`.seg[data-key="${f.key}"] .on`)?.dataset.v;
+            opts[f.key] = typeof f.values[0] === 'number' ? Number(v) : v;
+          } else if (f.type === 'bool') opts[f.key] = sheet.querySelector(`[data-key="${f.key}"]`).checked;
+          else opts[f.key] = sheet.querySelector(`[data-key="${f.key}"]`).value.trim();
+        });
+        try { localStorage.setItem(`gwf-set-${type}`, JSON.stringify(opts)); } catch { /* ignore */ }
+        close();
+        this.startGame(type, opts);
+      };
+    },
+
+    // Floating emoji reactions.
+    showReaction({ emoji, name, color }) {
+      const layer = $('#reactLayer');
+      const el = document.createElement('div');
+      el.className = 'float-react';
+      el.style.left = `${8 + Math.random() * 80}%`;
+      el.innerHTML = `<span class="fe">${emoji}</span><span class="fn" style="background:${color}">${esc(name || '')}</span>`;
+      layer.appendChild(el);
+      setTimeout(() => el.remove(), 2600);
+      Sfx.play('pop');
     },
 
     boot() {
@@ -206,6 +304,18 @@
         }
         try { await navigator.clipboard.writeText(url); this.toast('Invite link copied!'); } catch { prompt('Copy this link:', url); }
       };
+      const muteBtn = $('#muteBtn');
+      const paintMute = () => { muteBtn.textContent = Sfx.muted ? '🔇' : '🔊'; muteBtn.title = Sfx.muted ? 'Sound off' : 'Sound on'; };
+      paintMute();
+      muteBtn.onclick = () => { Sfx.toggle(); paintMute(); };
+      const bar = $('#reactBar');
+      bar.innerHTML = ['😂', '🔥', '😱', '👏', '❤️', '💀', '🤯', '🎉'].map((e) => `<button type="button" data-react="${e}">${e}</button>`).join('');
+      bar.onclick = (e) => {
+        const b = e.target.closest('[data-react]');
+        if (b) { this.socket?.emit('react', b.dataset.react); if (window.matchMedia('(max-width: 560px)').matches) bar.classList.add('hidden'); }
+      };
+      $('#reactBtn').onclick = () => bar.classList.toggle('hidden');
+
       $('#leaveBtn').onclick = () => {
         if (this.socket?.isHost && !confirm('You’re the host. Leaving closes the room for everyone. Leave?')) return;
         this.socket?.emit('room:leave');
@@ -291,6 +401,7 @@
       s.on('room:state', (st) => { if (s === this.socket) this.render(st); });
       s.on('chat', (m) => { if (s === this.socket) this.addChat(m); });
       s.on('draw', (op) => { if (s === this.socket) this.current?.ui.onDraw?.(op); });
+      s.on('react', (r) => { if (s === this.socket) this.showReaction(r); });
       s.on('disconnect', () => { if (s === this.socket && this.state) this.toast('Connection lost, reconnecting…'); });
       // Rejoin after a dropped connection (same player id, so score and seat are kept).
       s.on('connect', () => {
@@ -347,7 +458,8 @@
         li.innerHTML = `<b style="color:${m.color}">${esc(m.name)}:</b>${esc(m.text)}`;
       }
       if (!m.system && $('.chat').classList.contains('collapsed') && window.matchMedia('(max-width: 560px)').matches) this.setUnread(this.unread + 1);
-      if (m.system && m.kind === 'good') li.classList.add('flash');
+      if (m.system && m.kind === 'good') { li.classList.add('flash'); if (Date.now() - (this.lastGood || 0) > 600) { this.lastGood = Date.now(); Sfx.play('good'); } }
+      else if (!m.system && m.from !== this.pid && document.hidden === false) Sfx.play('msg');
       const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
       log.appendChild(li);
       while (log.children.length > 200) log.firstChild.remove();
@@ -376,6 +488,7 @@
         this.unmountGame();
         this.renderLobby(stage);
         this.renderPlayers();
+        this.cueKey = null;
         return;
       }
       if (this.current?.type !== st.gameType) {
@@ -389,6 +502,26 @@
       this.current.ui.update(st.game, st);
       this.renderPlayers();
       this.tickTimers();
+      this.soundCues(st);
+    },
+
+    // Play a chime when it becomes your turn, a fanfare when a game starts or ends.
+    soundCues(st) {
+      const g = st.game, me = this.pid, ui = this.current?.ui;
+      const myTurn = !!g && (ui?.myTurn ? ui.myTurn(g, me) : (
+        (g.phase === 'play' || g.phase === undefined) && g.seats?.[g.turn] === me
+        || (g.phase === 'clue' && g.current === me)
+        || (g.phase === 'choosing' && g.drawer === me)
+        || (g.phase === 'pick' && g.actor === me)
+        || (g.phase === 'spin' && g.spinner === me)
+        || (g.phase === 'choose' && g.target === me)));
+      const key = `${st.gameType}`;
+      if (this.cueKey !== key) { this.cueKey = key; this.wasMyTurn = false; this.wasOver = false; Sfx.play('start'); }
+      if (myTurn && !this.wasMyTurn) Sfx.play('turn');
+      this.wasMyTurn = myTurn;
+      const over = g?.phase === 'over';
+      if (over && !this.wasOver) Sfx.play('win');
+      this.wasOver = over;
     },
 
     renderPlayers() {
@@ -422,14 +555,18 @@
         <h3>${host ? 'Pick a game' : 'Lobby'}</h3>
         <p>${host ? 'You’re the host — choose what to play.' : `Waiting for ${this.pname(this.state.hostId)} to pick a game…`}</p>
         <div class="invite top">📨 Invite friends: <code>${esc(url)}</code> <span>or room code <b style="color:var(--accent)">${this.state.code}</b></span></div>
+        ${this.state.session?.length ? `<div class="session"><h4>🏆 Tonight’s leaderboard</h4>${this.state.session.slice(0, 10).map((p, i) => `
+          <div class="srow"><span class="rank">${['🥇', '🥈', '🥉'][i] || i + 1}</span>${this.avatar(p, 24)}<span class="pname">${esc(p.name)}</span>
+          <span class="muted">${p.wins} win${p.wins === 1 ? '' : 's'} · ${p.games} game${p.games === 1 ? '' : 's'}</span><span class="pscore">${p.pts}</span></div>`).join('')}
+          <p class="muted small">Each game: 🥇 3 pts, 🥈 2, 🥉 1</p></div>` : ''}
         ${Object.entries(CATS).map(([cat, label]) => `<h4 class="cat-head">${label}</h4><div class="game-grid">${GAMES.filter((g) => g.cat === cat).map((g) => `
           <button class="game-card" data-type="${g.type}" ${!host || n < g.min ? 'disabled' : ''}>
             <span class="emoji">${g.emoji}</span><span class="gt">${g.title}</span>
             <span class="gd">${g.desc}</span>
-            <span class="gp">${n < g.min ? `Needs ${g.min}+ players` : host ? `${this.touch ? 'Tap' : 'Click'} to start ▶` : `${g.min}+ players`}</span>
+            <span class="gp">${n < g.min ? `Needs ${g.min}+ players` : host ? `${this.touch ? 'Tap' : 'Click'} to ${g.settings ? 'set up' : 'start'} ▶` : `${g.min}+ players`}</span>
           </button>`).join('')}</div>`).join('')}
       </div>`;
-      stage.querySelectorAll('.game-card').forEach((b) => (b.onclick = () => this.startGame(b.dataset.type)));
+      stage.querySelectorAll('.game-card').forEach((b) => (b.onclick = () => this.openSettings(b.dataset.type)));
     },
   };
 

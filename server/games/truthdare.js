@@ -1,9 +1,9 @@
 const { TRUTHS, DARES } = require('./fun-content');
-const { shuffle, standings } = require('./util');
+const { TRUTHS_HI, DARES_HI } = require('./hinglish');
+const { shuffle, standings, optNum, optChoice, optList } = require('./util');
 
 // Truth or Dare with spin-the-bottle. The chosen player picks Truth or Dare, then does it (+1)
 // or chickens out (-1). They spin the bottle next.
-const TURNS = 15;
 const SPIN_MS = 20_000;
 const SPIN_ANIM_MS = 3_200;
 const CHOOSE_MS = 20_000;
@@ -13,14 +13,25 @@ const alive = (room, g) => g.order.filter((id) => room.player(id)?.connected);
 
 function draw(g, kind) {
   const deck = kind === 'truth' ? 'truths' : 'dares';
-  if (!g[deck].length) g[deck] = shuffle(kind === 'truth' ? TRUTHS : DARES);
+  if (!g[deck].length) g[deck] = shuffle(g.source[deck]);
   return g[deck].pop();
+}
+
+// Build the truth/dare pools from the chosen language plus the host's own prompts.
+function pools(room) {
+  const lang = optChoice(room, 'lang', ['en', 'hi', 'mix'], 'en');
+  const pickLang = (en, hi) => (lang === 'en' ? en : lang === 'hi' ? hi : [...en, ...hi]);
+  const truths = optList(room, 'truths', 100), dares = optList(room, 'dares', 100);
+  return {
+    truths: [...pickLang(TRUTHS, TRUTHS_HI), ...truths, ...truths], // custom ones count double, so they come up often
+    dares: [...pickLang(DARES, DARES_HI), ...dares, ...dares],
+  };
 }
 
 function toSpin(room, g) {
   room.clearTimers();
   g.turn++;
-  if (g.turn > TURNS) return finish(room, g);
+  if (g.turn > g.turns) return finish(room, g);
   const ids = alive(room, g);
   if (ids.length < 2) return finish(room, g);
   if (!ids.includes(g.spinner)) g.spinner = ids[0];
@@ -92,7 +103,11 @@ module.exports = {
   minPlayers: 2,
   create: (room) => {
     const order = shuffle(room.connectedIds());
-    return { order, spinner: order[0], turn: 0, picked: {}, history: [], truths: shuffle(TRUTHS), dares: shuffle(DARES), spinAngle: 0 };
+    const source = pools(room);
+    return {
+      order, spinner: order[0], turn: 0, turns: optNum(room, 'rounds', [10, 15, 25], 15), picked: {}, history: [],
+      source, truths: shuffle(source.truths), dares: shuffle(source.dares), spinAngle: 0,
+    };
   },
   start: (room, g) => toSpin(room, g),
   join(room, g, pid) { if (!g.order.includes(pid)) g.order.push(pid); },
@@ -115,8 +130,8 @@ module.exports = {
   },
   view: (room, g) => ({
     phase: g.phase,
-    turn: Math.min(g.turn, TURNS),
-    turns: TURNS,
+    turn: Math.min(g.turn, g.turns),
+    turns: g.turns,
     seats: alive(room, g),
     spinner: g.spinner,
     target: g.target,

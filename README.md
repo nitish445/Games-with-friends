@@ -13,6 +13,9 @@ Real-time party games you play in the browser with friends. Create a room, share
 | 🔪 **Mafia** | 4–12 | Secret roles: Mafia, Doctor, Detective, Villagers. At night the Mafia choose a victim (with a private Mafia chat), the Doctor protects and the Detective investigates. By day everyone argues and votes someone out. Eliminated players chat as ghosts. |
 | ✏️ **Scribble** | 2–12 | One player draws a word, everyone else races to guess it in chat. Letter hints appear over time. 3 rounds. |
 | 🕵️ **Imposter** | 3–12 | Everyone gets the secret word except the imposter. One-word clues, then a vote; a caught imposter can still win by guessing the word. |
+| 🎵 **Antakshari** | 2–12 | Sing a song starting with the given letter (on your call), type its first line, and everyone votes 👍/👎. The next singer gets its last letter. |
+| 🤥 **Fake Answers** | 3–12 | Write a believable fake answer to a weird-but-true question, then spot the real one. +3 for finding the truth, +2 for every friend you fool. |
+| 🔤 **Word Chain** | 2–12 | Say a word starting with the last letter of the previous one before the fuse burns out. The others can veto non-words (so Hinglish words work too). Last one standing wins. |
 | 🙋 **Never Have I Ever** | 2–12 | Answer secretly, then the big reveal of who has. Each "I have" is a point; the wildest life wins. |
 | 👉 **Most Likely To** | 3–12 | Vote for a friend; score a point when you vote with the majority. |
 
@@ -20,6 +23,10 @@ Real-time party games you play in the browser with friends. Create a room, share
 
 | Game | Players | How it works |
 |---|---|---|
+| 🎲 **Ludo** | 2–4 | The classic: roll a 6 to come out, capture opponents (except on ★ safe squares), race all 4 tokens home. A 6, a capture or reaching home earns another roll. |
+| 🎟️ **Tambola** | 1–12 | Housie! Everyone gets a real 3×9 ticket. Numbers are called with classic calls; mark them and claim Early Five, Top/Middle/Bottom Line and Full House. Wrong claims are a bogey (−25). |
+| 🂡 **Bluff** | 2–10 | Play 1–4 cards face-down claiming the current rank. Anyone can call “Bluff!”: a liar picks up the pile, and so does a wrong accuser. Empty your hand to win. |
+| 🚢 **Battleship** | 2 (+ spectators) | Shuffle your fleet, then fire at the enemy grid. A hit fires again. |
 | 🌈 **Color Clash** | 2–10 | The colour-matching card game: match colour or symbol, with Skip, Reverse, +2, Wild and Wild +4. Empty your hand first. |
 | 🐍 **Snakes & Ladders** | 2–6 | Roll the dice, climb ladders and slide down snakes, with animated pieces. A 6 rolls again; land exactly on 100 to win. |
 | ❌ **Tic-Tac-Toe** · 🔴 **Connect Four** | 2+ | 1v1, winner stays on. |
@@ -27,6 +34,16 @@ Real-time party games you play in the browser with friends. Create a room, share
 | 🃏 **Memory Match** | 2–8 | Flip two cards; find a pair to score and flip again. |
 
 **⚡ Quick games**: 🧠 Trivia Quiz, ⌨️ Typing Race, ⚡ Reflex, ✊ RPS Showdown.
+
+### Extras
+
+- **⚙️ Game settings**: the host picks rounds, timers, categories and language before starting.
+- **✏️ Your own words**: add inside jokes to Scribble and Charades, and your own truths and dares to Truth or Dare (optionally *only* yours).
+- **👥 Teams**: Dumb Charades and Trivia can be played 🔴 Red vs 🔵 Blue.
+- **🇮🇳 Hinglish**: Truth or Dare, Never Have I Ever and Most Likely To have Hinglish prompts, and Trivia has an India pack in Hinglish.
+- **😂 Reactions**: tap 😀 to send emoji that float across everyone’s screen.
+- **🔊 Sounds & vibration**: your-turn chimes, dice, cards, the bottle spin and more, synthesized in the browser (mute with 🔊).
+- **🏆 Tonight’s leaderboard**: across every game you play in a room (🥇 3 pts, 🥈 2, 🥉 1), shown in the lobby.
 
 ### Works on any phone
 
@@ -87,7 +104,8 @@ server/
     scribble.js imposter.js trivia.js mostlikely.js typing.js reflex.js
     tictactoe.js connect4.js dots.js memory.js rps.js
     charades.js truthdare.js mafia.js neverhave.js colorclash.js snakes.js
-    duel.js turns.js util.js words.js content.js fun-content.js   (shared helpers + content)
+    ludo.js tambola.js bluff.js fake.js antakshari.js battleship.js wordchain.js
+    duel.js turns.js util.js words.js content.js fun-content.js fake-content.js hinglish.js   (helpers + content)
 client-net/index.js  peer-to-peer mode: runs server/rooms.js in the host's browser over WebRTC
 public/
   index.html style.css
@@ -99,8 +117,8 @@ test/smoke.js
 
 ### Adding a game
 
-1. Create `server/games/<name>.js` exporting `{ title, minPlayers, create(room), start?, action(room, g, pid, data), view(room, g, pid), join?, leave?, chat? }` and register it in `server/games/index.js`.
+1. Create `server/games/<name>.js` (read host settings with `optNum`/`optBool`/`optList` from `util.js`) exporting `{ title, minPlayers, create(room), start?, action(room, g, pid, data), view(room, g, pid), join?, leave?, chat? }` and register it in `server/games/index.js`.
 2. Run `npm run build` so the peer-to-peer bundle includes it.
-3. Create `public/js/games/<name>.js` calling `App.registerGame('<name>', { mount(el, app), update(gameView) })`, add its `<script>` tag to `index.html`, and add it to the `GAMES` list in `public/js/app.js`.
+3. Create `public/js/games/<name>.js` calling `App.registerGame('<name>', { mount(el, app), update(gameView) })`, add its `<script>` tag to `index.html`, and add it to the `GAMES` list in `public/js/app.js` (with an optional `settings` array for the setup sheet).
 
 `view()` returns per-player state, so secret info (the Scribble word, the Imposter's identity) never reaches clients that shouldn't see it.

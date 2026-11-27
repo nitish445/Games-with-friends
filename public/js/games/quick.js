@@ -144,7 +144,7 @@
         if (g.phase === 'over') { el.innerHTML = app.resultsHtml(g.results, '🏆 Fastest reflexes'); app.bindResults(el); panel = null; return; }
         if (!panel || !el.contains(panel)) build();
         if (!game || game.goId !== g.goId) myClick = null; // new round
-        if (g.phase === 'go' && goSeen !== g.goId) { goSeen = g.goId; goTime = performance.now(); }
+        if (g.phase === 'go' && goSeen !== g.goId) { goSeen = g.goId; goTime = performance.now(); Sfx.play('go'); }
         game = g;
         if (g.clicks[app.pid]) myClick = g.clicks[app.pid];
         el.querySelector('[data-status]').innerHTML = `Round ${g.round}/${g.rounds} ${g.phase === 'go' || g.phase === 'result' ? app.timer(g.endsAt) : ''}`;

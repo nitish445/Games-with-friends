@@ -26,4 +26,23 @@ function levenshtein(a, b) {
 const standings = (room) =>
   [...room.players].sort((a, b) => b.score - a.score).map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score }));
 
-module.exports = { pick, shuffle, normalize, levenshtein, standings };
+// Host settings: a number from an allowed list, a boolean, or a list of custom words (one per line or comma).
+const optNum = (room, key, allowed, def) => (allowed.includes(Number(room.opts?.[key])) ? Number(room.opts[key]) : def);
+const optBool = (room, key) => room.opts?.[key] === true || room.opts?.[key] === 'true';
+const optChoice = (room, key, allowed, def) => (allowed.includes(room.opts?.[key]) ? room.opts[key] : def);
+const optList = (room, key, max = 200) => [...new Set(String(room.opts?.[key] || '')
+  .split(/[\n,]+/).map((w) => w.replace(/[\u0000-\u001f]/g, '').trim()).filter((w) => w.length >= 2 && w.length <= 60))].slice(0, max);
+
+// Split players into two teams (Red / Blue), alternating so sizes stay even.
+function makeTeams(ids) {
+  const teams = {};
+  shuffle(ids).forEach((id, i) => { teams[id] = i % 2; });
+  return teams;
+}
+const teamTotals = (room, teams) => {
+  const t = [0, 0];
+  for (const [id, team] of Object.entries(teams)) t[team] += room.player(id)?.score || 0;
+  return t;
+};
+
+module.exports = { pick, shuffle, normalize, levenshtein, standings, optNum, optBool, optChoice, optList, makeTeams, teamTotals };

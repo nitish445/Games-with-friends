@@ -1,8 +1,8 @@
 const { NEVER } = require('./fun-content');
-const { shuffle, standings } = require('./util');
+const { NEVER_HI } = require('./hinglish');
+const { shuffle, standings, optNum, optChoice } = require('./util');
 
 // Never Have I Ever: everyone answers secretly, then the big reveal. Each "I have" is a point.
-const ROUNDS = 12;
 const ANSWER_MS = 15_000;
 const REVEAL_MS = 6_000;
 
@@ -40,7 +40,11 @@ function reveal(room, g) {
 module.exports = {
   title: 'Never Have I Ever',
   minPlayers: 2,
-  create: () => ({ round: 1, prompts: shuffle(NEVER).slice(0, ROUNDS), answers: {} }),
+  create: (room) => {
+    const lang = optChoice(room, 'lang', ['en', 'hi', 'mix'], 'en');
+    const pool = lang === 'en' ? NEVER : lang === 'hi' ? NEVER_HI : [...NEVER, ...NEVER_HI];
+    return { round: 1, prompts: shuffle(pool).slice(0, optNum(room, 'rounds', [8, 12, 20], 12)), answers: {} };
+  },
   start: (room, g) => ask(room, g),
   leave(room, g) { if (g.phase === 'answer' && room.connectedIds().every((id) => id in g.answers)) reveal(room, g); },
   action(room, g, pid, data) {

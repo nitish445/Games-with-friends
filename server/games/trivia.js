@@ -1,9 +1,9 @@
 const { TRIVIA } = require('./content');
-const { shuffle, standings } = require('./util');
+const { TRIVIA_INDIA } = require('./hinglish');
+const { shuffle, standings, optNum, optBool, optChoice, makeTeams, teamTotals } = require('./util');
+const TEAM_NAMES = ['🔴 Red', '🔵 Blue'];
 
 // Everyone answers at once. Correct answers score 500 plus up to 500 more for speed.
-const QUESTIONS = 10;
-const ANSWER_MS = 15_000;
 const REVEAL_MS = 5_000;
 
 function ask(room, g) {
@@ -16,8 +16,8 @@ function ask(room, g) {
   g.gains = {};
   g.phase = 'question';
   g.askedAt = Date.now();
-  g.endsAt = g.askedAt + ANSWER_MS;
-  room.setTimer(() => reveal(room, g), ANSWER_MS);
+  g.endsAt = g.askedAt + g.answerMs;
+  room.setTimer(() => reveal(room, g), g.answerMs);
   room.broadcast();
 }
 
@@ -26,7 +26,7 @@ function reveal(room, g) {
   room.clearTimers();
   for (const [id, a] of Object.entries(g.answers)) {
     if (a.choice === g.correct) {
-      g.gains[id] = 500 + Math.round(500 * Math.max(0, 1 - a.ms / ANSWER_MS));
+      g.gains[id] = 500 + Math.round(500 * Math.max(0, 1 - a.ms / g.answerMs));
       room.addScore(id, g.gains[id]);
     }
   }
@@ -37,7 +37,10 @@ function reveal(room, g) {
     if (g.index >= g.deck.length) {
       g.phase = 'over';
       g.results = standings(room);
-      room.system(`🏆 ${g.results[0]?.name} wins Trivia!`, 'good');
+      if (g.teams) {
+        const t = teamTotals(room, g.teams);
+        room.system(t[0] === t[1] ? '🤝 The teams are tied!' : `🏆 ${TEAM_NAMES[t[0] > t[1] ? 0 : 1]} team wins Trivia!`, 'good');
+      } else room.system(`🏆 ${g.results[0]?.name} wins Trivia!`, 'good');
       room.broadcast();
     } else ask(room, g);
   }, REVEAL_MS);
@@ -47,7 +50,23 @@ function reveal(room, g) {
 module.exports = {
   title: 'Trivia Quiz',
   minPlayers: 1,
-  create: () => ({ deck: shuffle(TRIVIA).slice(0, QUESTIONS), index: 0, answers: {}, gains: {} }),
+  create: (room) => {
+    const pack = optChoice(room, 'pack', ['general', 'india'], 'general') === 'india' ? TRIVIA_INDIA : TRIVIA;
+    const ids = room.connectedIds();
+    return {
+      deck: shuffle(pack).slice(0, optNum(room, 'rounds', [5, 10, 15], 10)),
+      answerMs: optNum(room, 'time', [10, 15, 20], 15) * 1000,
+      teams: optBool(room, 'teams') && ids.length >= 2 ? makeTeams(ids) : null,
+      index: 0, answers: {}, gains: {},
+    };
+  },
+  join(room, g, pid) {
+    if (g.teams && !(pid in g.teams)) {
+      const n = [0, 0];
+      Object.values(g.teams).forEach((t) => n[t]++);
+      g.teams[pid] = n[0] <= n[1] ? 0 : 1;
+    }
+  },
   start: (room, g) => ask(room, g),
   leave(room, g) {
     if (g.phase === 'question' && room.connectedIds().every((id) => g.answers[id])) reveal(room, g);
@@ -74,6 +93,8 @@ module.exports = {
       correct: revealed ? g.correct : null,
       answers: revealed ? Object.fromEntries(Object.entries(g.answers).map(([id, a]) => [id, a.choice])) : null,
       gains: revealed ? g.gains : null,
+      teams: g.teams,
+      teamScores: g.teams ? teamTotals(room, g.teams) : null,
       results: g.results || null,
     };
   },

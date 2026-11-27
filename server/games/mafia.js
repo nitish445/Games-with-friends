@@ -1,11 +1,10 @@
-const { shuffle } = require('./util');
+const { shuffle, optNum } = require('./util');
 
 // Mafia: secret roles. Night: Mafia choose a victim, the Doctor protects someone, the Detective
 // investigates someone. Day: everyone discusses and votes someone out. Village wins when all Mafia
 // are gone; Mafia win when they equal or outnumber everyone else.
 const NIGHT_MS = 40_000;
 const MORNING_MS = 7_000;
-const DAY_MS = 120_000;
 const DUSK_MS = 7_000;
 const ROLES = {
   mafia: { name: 'Mafia', emoji: '🔪', team: 'mafia', blurb: 'Each night, agree with your fellow Mafia on someone to eliminate. By day, blend in.' },
@@ -100,9 +99,9 @@ function day(room, g) {
   room.clearTimers();
   g.phase = 'day';
   g.votes = {};
-  g.endsAt = Date.now() + DAY_MS;
+  g.endsAt = Date.now() + g.dayMs;
   room.system('☀️ Day time! Discuss in chat (or on your call) and vote who to eliminate. You can also vote to skip.');
-  room.setTimer(() => dusk(room, g), DAY_MS);
+  room.setTimer(() => dusk(room, g), g.dayMs);
   room.broadcast();
 }
 
@@ -137,7 +136,7 @@ module.exports = {
     const order = shuffle(room.connectedIds());
     return {
       order, roles: assignRoles(order), alive: Object.fromEntries(order.map((id) => [id, true])),
-      day: 0, phase: 'night', mafiaVotes: {}, votes: {}, findings: [], lastEvent: null,
+      day: 0, phase: 'night', mafiaVotes: {}, votes: {}, findings: [], lastEvent: null, dayMs: optNum(room, 'dayTime', [60, 120, 180], 120) * 1000,
     };
   },
   start(room, g) {

@@ -25,7 +25,7 @@
           const latest = g.hints[g.hints.length - 1];
           const fresh = latest && Date.now() - latest.at < 8000;
           const titleBox = isActor || g.phase === 'reveal'
-            ? `<div class="ch-title"><small>${g.phase === 'reveal' ? 'It was' : `Act this (${app.esc(g.category)}):`}</small>${app.esc(g.title)}</div>`
+            ? `<div class="ch-title ${isActor && g.phase === 'act' ? 'pinned' : ''}"><small>${g.phase === 'reveal' ? 'It was' : `Act this (${app.esc(g.category)}):`}</small>${app.esc(g.title)}</div>`
             : g.knows
               ? `<div class="ch-title got"><small>You got it! 🎉</small>${app.esc(g.title)}</div>`
               : `<div class="ch-title mask"><small>${app.esc(g.category)} · ${g.words} word${g.words > 1 ? 's' : ''} · guess in chat 👇</small>${spaced(g.title)}</div>`;
@@ -103,9 +103,9 @@
             : g.spinner === me ? '<div class="td-actions"><button class="btn primary" data-done>✅ They did it</button></div>'
             : `<p class="muted" style="text-align:center">Waiting for ${app.pname(g.target)}… ${app.timer(g.endsAt)}</p>`}`;
         }
-        el.innerHTML = `<div class="td">
+        el.innerHTML = `<div class="td ${g.phase === 'task' || g.phase === 'choose' ? 'focus' : ''}">
           <p class="status">Spin ${g.turn}/${g.turns}</p>
-          <div class="td-circle">${seats}<div class="td-bottle" style="transform:translate(-50%,-50%) rotate(${shownAngle ?? g.spinAngle}deg)">${BOTTLE}</div></div>
+          <div class="td-circle ${g.phase === 'task' || g.phase === 'choose' ? 'small' : ''}">${seats}<div class="td-bottle" style="transform:translate(-50%,-50%) rotate(${shownAngle ?? g.spinAngle}deg)">${BOTTLE}</div></div>
           <div class="td-panel">${panel}</div></div>`;
         const bottle = el.querySelector('.td-bottle');
         if (shownAngle !== g.spinAngle) {

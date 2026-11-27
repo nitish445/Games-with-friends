@@ -227,8 +227,8 @@ async function until(fn, label, ms = 3000) {
   mafiaP.act({ type: 'vote', target: doctorP.pid });
   await until(() => a.state.game.phase === 'over', 'mafia over');
   assert.strictEqual(a.state.game.winner, 'village');
-  await a.emit('game:stop');
-  d.emit('room:leave');
+  a.s.emit('game:stop'); // no acknowledgement for this event
+  d.s.emit('room:leave');
   await until(() => a.state.players.length === 3, 'dee left');
 
   // --- Imposter

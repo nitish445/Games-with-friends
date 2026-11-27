@@ -493,6 +493,7 @@ body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 .ch-title small { display: block; font-size: 12px; color: var(--muted); font-weight: 700; margin-bottom: 4px; letter-spacing: 0; }
 .ch-title.mask { font-family: ui-monospace, Menlo, monospace; letter-spacing: 5px; word-break: break-word; }
 .ch-title.got { outline: 2px solid var(--good); }
+.ch-title.pinned { position: sticky; top: -10px; z-index: 3; box-shadow: 0 6px 16px #0007; outline: 2px solid var(--accent); }
 .ch-sign {
   justify-self: center; background: var(--accent); color: #2a1c00; font-size: clamp(24px, 6vw, 38px); font-weight: 900;
   padding: 12px 26px; border-radius: 18px; box-shadow: 0 0 0 6px rgba(255, 204, 51, .2);
@@ -506,8 +507,13 @@ body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 .ch-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 
 /* ---------- Truth or Dare ---------- */
-.td { max-width: 560px; margin: 0 auto; display: grid; gap: 10px; }
+.td { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+/* While a truth/dare is on screen, show it first and the circle below it */
+.td.focus .td-panel { order: -1; }
 .td-circle { position: relative; width: min(360px, 100%, calc(var(--app-h, 100dvh) - 330px)); min-width: 220px; aspect-ratio: 1; margin: 0 auto; }
+.td-circle.small { width: min(230px, 70%); min-width: 180px; }
+.td-circle.small .td-seat { font-size: 10px; }
+.td-circle.small .avatar { width: 28px !important; height: 28px !important; }
 .td-circle::before { content: ''; position: absolute; inset: 9%; border-radius: 50%; background: radial-gradient(circle, #3a2f86, var(--bg2)); border: 3px dashed var(--line); }
 .td-seat { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 2px; font-size: 12px; font-weight: 700; max-width: 80px; text-align: center; transition: transform .3s; }
 .td-seat span:last-child { max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -629,7 +635,9 @@ body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 .sl-cell.a { background: #3b2f86; } .sl-cell.b { background: #4c3bb5; }
 .sl-cell.goal { background: #f08c00; place-items: center; font-size: 18px; }
 .sl-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.sl-svg .ladder line { stroke: #e8b04a; stroke-width: 1; stroke-linecap: round; }
+.sl-svg .ladder { opacity: .85; }
+.sl-svg .ladder line { stroke: #f0b54d; stroke-width: .75; stroke-linecap: round; }
+.sl-svg .snake { opacity: .88; }
 .sl-svg .snake path { fill: none; stroke-linecap: round; }
 .sl-token {
   position: absolute; width: 7%; aspect-ratio: 1; border-radius: 50%; border: 2px solid #fff; transform: translate(-50%, -50%);
@@ -641,12 +649,30 @@ body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 
 @media (max-width: 560px) {
   .cc-card { width: 52px; height: 78px; font-size: 22px; }
-  .cc-top .cc-card { width: 68px; height: 100px; font-size: 32px; }
-  .cc-pile { width: 62px; height: 92px; }
+  .cc-top .cc-card { width: 60px; height: 88px; font-size: 28px; }
+  .cc-pile { width: 56px; height: 82px; }
   .cc-hand .cc-card { margin-left: -16px; }
   .td-btn { padding: 14px 18px; font-size: 19px; }
   .nh-btn { font-size: 36px; padding: 14px 8px; }
   .mf-role .mf-emoji { font-size: 38px; }
   .mf-role b { font-size: 20px; }
   .ch-choice { font-size: 17px; padding: 14px 10px; }
+
+  .sl-board { width: min(520px, 100%, calc(var(--app-h, 100dvh) - 300px)); min-width: 250px; }
+
+  /* Color Clash: other players on one swipeable row, your hand pinned to the bottom */
+  .cc { gap: 6px; }
+  .cc-opps { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; width: 100%; padding-bottom: 2px; scrollbar-width: none; }
+  .cc-opps::-webkit-scrollbar { display: none; }
+  .cc-opp { flex: none; }
+  .cc .status { margin: 0; }
+  .cc-table { gap: 16px; }
+  .cc-hand {
+    position: sticky; bottom: -10px; width: calc(100% + 20px); margin: 0 -10px -10px; padding: 16px 12px 10px;
+    background: linear-gradient(transparent, var(--panel) 30%); z-index: 2;
+  }
+  .mf-role { padding: 10px; gap: 10px; }
+  .mf-role p { font-size: 13px; }
+  .mf-grid { gap: 6px; }
+  .mf-p { padding: 6px 4px; }
 }

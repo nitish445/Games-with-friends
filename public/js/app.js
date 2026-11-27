@@ -4,18 +4,25 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const GAMES = [
-    { type: 'scribble', emoji: '✏️', title: 'Scribble', min: 2, desc: 'One player draws, everyone else races to guess the word in chat.' },
-    { type: 'imposter', emoji: '🕵️', title: 'Imposter', min: 3, desc: 'Everyone knows the secret word, except one. Give clues, then vote out the imposter.' },
-    { type: 'trivia', emoji: '🧠', title: 'Trivia Quiz', min: 1, desc: '10 questions, everyone answers at once. Faster correct answers score more.' },
-    { type: 'mostlikely', emoji: '👉', title: 'Most Likely To', min: 3, desc: 'Who’s most likely to…? Vote for a friend and score by matching the crowd.' },
-    { type: 'typing', emoji: '⌨️', title: 'Typing Race', min: 1, desc: 'Race to type the sentence perfectly. Live progress bars and WPM.' },
-    { type: 'reflex', emoji: '⚡', title: 'Reflex', min: 1, desc: 'Wait for green, then click! Fastest reactions win; jump early and you’re out.' },
-    { type: 'tictactoe', emoji: '❌', title: 'Tic-Tac-Toe', min: 2, desc: 'Classic 1v1. With more players, winner stays on.' },
-    { type: 'connect4', emoji: '🔴', title: 'Connect Four', min: 2, desc: 'Drop discs, connect four in a row. Winner stays on.' },
-    { type: 'dots', emoji: '🟦', title: 'Dots & Boxes', min: 2, desc: '2–4 players draw lines. Close a box to score and go again.' },
-    { type: 'memory', emoji: '🃏', title: 'Memory Match', min: 2, desc: 'Take turns flipping cards. Find a pair to score and flip again.' },
-    { type: 'rps', emoji: '✊', title: 'RPS Showdown', min: 2, desc: 'Everyone throws at once. Score a point for every player you beat.' },
+    { cat: 'party', type: 'charades', emoji: '🎭', title: 'Dumb Charades', min: 2, desc: 'Act out a movie on your video call, no talking! Everyone else guesses in chat.' },
+    { cat: 'party', type: 'truthdare', emoji: '🍾', title: 'Truth or Dare', min: 2, desc: 'Spin the bottle! Whoever it picks chooses Truth or Dare… or chickens out 🐔' },
+    { cat: 'party', type: 'mafia', emoji: '🔪', title: 'Mafia', min: 4, desc: 'Secret roles. The Mafia strike at night; the town argues and votes by day.' },
+    { cat: 'party', type: 'scribble', emoji: '✏️', title: 'Scribble', min: 2, desc: 'One player draws, everyone else races to guess the word in chat.' },
+    { cat: 'party', type: 'imposter', emoji: '🕵️', title: 'Imposter', min: 3, desc: 'Everyone knows the secret word, except one. Give clues, then vote out the imposter.' },
+    { cat: 'party', type: 'neverhave', emoji: '🙋', title: 'Never Have I Ever', min: 2, desc: 'Answer secretly, then the big reveal: who has done it? 👀' },
+    { cat: 'party', type: 'mostlikely', emoji: '👉', title: 'Most Likely To', min: 3, desc: 'Who’s most likely to…? Vote for a friend and score by matching the crowd.' },
+    { cat: 'board', type: 'colorclash', emoji: '🌈', title: 'Color Clash', min: 2, desc: 'The colour-matching card game: Skip, Reverse, +2, Wild +4. Empty your hand first!' },
+    { cat: 'board', type: 'snakes', emoji: '🐍', title: 'Snakes & Ladders', min: 2, desc: 'Roll the dice, climb ladders, dodge snakes. First to 100 wins.' },
+    { cat: 'board', type: 'tictactoe', emoji: '❌', title: 'Tic-Tac-Toe', min: 2, desc: 'Classic 1v1. With more players, winner stays on.' },
+    { cat: 'board', type: 'connect4', emoji: '🔴', title: 'Connect Four', min: 2, desc: 'Drop discs, connect four in a row. Winner stays on.' },
+    { cat: 'board', type: 'dots', emoji: '🟦', title: 'Dots & Boxes', min: 2, desc: '2–4 players draw lines. Close a box to score and go again.' },
+    { cat: 'board', type: 'memory', emoji: '🃏', title: 'Memory Match', min: 2, desc: 'Take turns flipping cards. Find a pair to score and flip again.' },
+    { cat: 'quick', type: 'trivia', emoji: '🧠', title: 'Trivia Quiz', min: 1, desc: '10 questions, everyone answers at once. Faster correct answers score more.' },
+    { cat: 'quick', type: 'typing', emoji: '⌨️', title: 'Typing Race', min: 1, desc: 'Race to type the sentence perfectly. Live progress bars and WPM.' },
+    { cat: 'quick', type: 'reflex', emoji: '⚡', title: 'Reflex', min: 1, desc: 'Wait for green, then tap! Fastest reactions win; jump early and you’re out.' },
+    { cat: 'quick', type: 'rps', emoji: '✊', title: 'RPS Showdown', min: 2, desc: 'Everyone throws at once. Score a point for every player you beat.' },
   ];
+  const CATS = { party: '🎉 Party games', board: '🎲 Board & card games', quick: '⚡ Quick games' };
 
   // A per-tab player id lets a refresh rejoin the same seat with the same score.
   const store = {
@@ -414,14 +421,13 @@
       stage.innerHTML = `<div class="lobby">
         <h3>${host ? 'Pick a game' : 'Lobby'}</h3>
         <p>${host ? 'You’re the host — choose what to play.' : `Waiting for ${this.pname(this.state.hostId)} to pick a game…`}</p>
-        <div class="game-grid">${GAMES.map((g) => `
+        <div class="invite top">📨 Invite friends: <code>${esc(url)}</code> <span>or room code <b style="color:var(--accent)">${this.state.code}</b></span></div>
+        ${Object.entries(CATS).map(([cat, label]) => `<h4 class="cat-head">${label}</h4><div class="game-grid">${GAMES.filter((g) => g.cat === cat).map((g) => `
           <button class="game-card" data-type="${g.type}" ${!host || n < g.min ? 'disabled' : ''}>
             <span class="emoji">${g.emoji}</span><span class="gt">${g.title}</span>
             <span class="gd">${g.desc}</span>
             <span class="gp">${n < g.min ? `Needs ${g.min}+ players` : host ? `${this.touch ? 'Tap' : 'Click'} to start ▶` : `${g.min}+ players`}</span>
-          </button>`).join('')}
-        </div>
-        <div class="invite">📨 Invite friends: <code>${esc(url)}</code> <span>or room code <b style="color:var(--accent)">${this.state.code}</b></span></div>
+          </button>`).join('')}</div>`).join('')}
       </div>`;
       stage.querySelectorAll('.game-card').forEach((b) => (b.onclick = () => this.startGame(b.dataset.type)));
     },

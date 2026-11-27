@@ -1,0 +1,240 @@
+/* Party games: Dumb Charades, Truth or Dare, Never Have I Ever, Mafia. */
+(() => {
+  // ---------- Dumb Charades ----------
+  (() => {
+    let app, el;
+    App.registerGame('charades', {
+      mount(c, a) { app = a; el = c; },
+      highlight: (g) => (g?.actor ? [g.actor] : []),
+      tag(g, id) {
+        if (!g || g.phase === 'over') return '';
+        if (id === g.actor) return '🎭 acting';
+        return g.guessed.includes(id) ? '✅ got it' : '';
+      },
+      update(g) {
+        if (g.phase === 'over') { el.innerHTML = app.resultsHtml(g.results, '🏆 Charades champions'); app.bindResults(el); return; }
+        const me = app.pid, actor = app.pname(g.actor), isActor = g.actor === me;
+        const spaced = (t) => app.esc(t).replace(/ /g, '&nbsp;&nbsp;&nbsp;').split('').join('');
+        let body = '';
+        if (g.phase === 'pick') {
+          body = isActor
+            ? `<h3 class="ch-head">Pick something to act 🎭</h3><div class="ch-choices">${g.choices.map((c, i) => `
+                <button class="ch-choice" data-choose="${i}"><small>${app.esc(c.category)}</small>${app.esc(c.title)}</button>`).join('')}</div>`
+            : `<div class="ch-big">🎭</div><h3 class="ch-head">${actor} is picking what to act…</h3><p class="muted">Get ready to guess! Watch them on your video call.</p>`;
+        } else if (g.phase === 'act' || g.phase === 'reveal') {
+          const latest = g.hints[g.hints.length - 1];
+          const fresh = latest && Date.now() - latest.at < 8000;
+          const titleBox = isActor || g.phase === 'reveal'
+            ? `<div class="ch-title"><small>${g.phase === 'reveal' ? 'It was' : `Act this (${app.esc(g.category)}):`}</small>${app.esc(g.title)}</div>`
+            : g.knows
+              ? `<div class="ch-title got"><small>You got it! 🎉</small>${app.esc(g.title)}</div>`
+              : `<div class="ch-title mask"><small>${app.esc(g.category)} · ${g.words} word${g.words > 1 ? 's' : ''} · guess in chat 👇</small>${spaced(g.title)}</div>`;
+          const hintSign = latest ? `<div class="ch-sign ${fresh ? 'pop' : ''}" data-hint-at="${latest.at}">${app.esc(latest.label)}</div>` : '';
+          const history = g.hints.length > 1 ? `<div class="ch-history">${g.hints.slice(0, -1).reverse().map((h) => `<span>${app.esc(h.label)}</span>`).join('')}</div>` : '';
+          let controls = '';
+          if (isActor && g.phase === 'act') {
+            const words = Array.from({ length: g.words }, (_, i) => `<button class="btn small" data-hint="word" data-n="${i + 1}">Word ${i + 1}</button>`).join('');
+            const syl = [1, 2, 3, 4].map((n) => `<button class="btn small" data-hint="syllables" data-n="${n}">${n} syl.</button>`).join('');
+            controls = `<div class="ch-controls">
+              <p class="muted">Act it out on camera, no talking! Tap a sign to flash it on everyone’s screen:</p>
+              <div class="ch-row">${['movie', 'action', 'sounds', 'small', 'whole'].map((k) => `<button class="btn small" data-hint="${k}">${{ movie: '🎬 Movie', action: '🙌 Action', sounds: '👂 Sounds like', small: '🤏 Small word', whole: '🌍 Whole thing' }[k]}</button>`).join('')}</div>
+              <div class="ch-row">${words}</div>
+              <div class="ch-row">${syl}<button class="btn small" data-hint="close">🔥 Close!</button><button class="btn small" data-hint="nope">🙅 Nope</button></div>
+              <button class="btn small ghost" data-skip>Give up this one</button></div>`;
+          } else if (g.phase === 'reveal') {
+            controls = `<p class="muted">${g.guessed.length ? `Got it: ${g.guessed.map((id) => app.pname(id)).join(', ')}` : 'Nobody got it 😅'}</p>`;
+          } else {
+            controls = `<p class="muted">${actor} is acting 🎭 Watch, then type your guesses in the chat.</p>`;
+          }
+          body = `${titleBox}${hintSign}${history}${controls}`;
+        }
+        el.innerHTML = `<div class="charades">
+          <p class="status">Round ${g.round}/${g.rounds} · ${actor}${isActor ? ' (you)' : ''} ${g.phase === 'over' ? '' : app.timer(g.endsAt)}</p>${body}</div>`;
+        el.querySelectorAll('[data-choose]').forEach((b) => (b.onclick = () => app.action({ type: 'choose', index: Number(b.dataset.choose) })));
+        el.querySelectorAll('[data-hint]').forEach((b) => (b.onclick = () => app.action({ type: 'hint', kind: b.dataset.hint, n: Number(b.dataset.n) || undefined })));
+        el.querySelector('[data-skip]')?.addEventListener('click', () => confirm('Give up on this one?') && app.action({ type: 'skip' }));
+      },
+    });
+  })();
+
+  // ---------- Truth or Dare ----------
+  (() => {
+    let app, el, shownAngle = null;
+    const BOTTLE = `<svg viewBox="0 0 40 120" class="bottle-svg"><defs><linearGradient id="bg1" x1="0" x2="1"><stop offset="0" stop-color="#2f9e44"/><stop offset=".5" stop-color="#69db7c"/><stop offset="1" stop-color="#2b8a3e"/></linearGradient></defs>
+      <rect x="15" y="2" width="10" height="8" rx="2" fill="#fcc419"/><path d="M15 10h10v22c0 6 11 12 11 24v56a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6V56c0-12 11-18 11-24z" fill="url(#bg1)"/>
+      <rect x="8" y="64" width="24" height="26" rx="3" fill="#fff" opacity=".85"/><text x="20" y="81" font-size="10" text-anchor="middle" font-weight="900" fill="#2b8a3e">T|D</text></svg>`;
+    App.registerGame('truthdare', {
+      mount(c, a) { app = a; el = c; shownAngle = null; },
+      highlight: (g) => (g?.target ? [g.target] : g?.spinner ? [g.spinner] : []),
+      tag(g, id) {
+        if (!g || g.phase === 'over') return '';
+        if (id === g.target && g.phase !== 'spin') return '🎯 in the hot seat';
+        if (id === g.spinner && g.phase === 'spin') return '🍾 spinning';
+        return '';
+      },
+      update(g) {
+        if (g.phase === 'over') { el.innerHTML = app.resultsHtml(g.results, '🏆 Bravest players'); app.bindResults(el); return; }
+        const me = app.pid;
+        const n = g.seats.length;
+        const seats = g.seats.map((id, i) => {
+          const a = (2 * Math.PI * i) / n - Math.PI / 2;
+          const x = 50 + 41 * Math.cos(a), y = 50 + 41 * Math.sin(a);
+          const p = app.player(id);
+          const cls = [id === g.target && g.phase !== 'spinning' && g.phase !== 'spin' ? 'hot' : '', id === g.spinner && g.phase === 'spin' ? 'spinner' : ''].join(' ');
+          return `<div class="td-seat ${cls}" style="left:${x}%;top:${y}%">${app.avatar(p, 38)}<span>${app.esc(p?.name || '?')}</span></div>`;
+        }).join('');
+        let panel = '';
+        if (g.phase === 'spin') {
+          panel = g.spinner === me
+            ? `<button class="btn primary big td-spin" data-spin>🍾 Spin the bottle!</button>`
+            : `<p class="status">${app.pname(g.spinner)} is about to spin… ${app.timer(g.endsAt)}</p>`;
+        } else if (g.phase === 'spinning') {
+          panel = '<p class="status">Spinning… 🌀</p>';
+        } else if (g.phase === 'choose') {
+          panel = g.target === me
+            ? `<p class="status"><span class="you">It’s you!</span> Truth or Dare? ${app.timer(g.endsAt)}</p>
+               <div class="td-pick"><button class="td-btn truth" data-kind="truth">😇 Truth</button><button class="td-btn dare" data-kind="dare">😈 Dare</button></div>`
+            : `<p class="status">${app.pname(g.target)} is choosing… ${app.timer(g.endsAt)}</p>`;
+        } else if (g.phase === 'task') {
+          const mine = g.target === me;
+          panel = `<div class="td-card ${g.kind}"><small>${g.kind === 'truth' ? '😇 TRUTH' : '😈 DARE'} for ${app.pname(g.target)}</small><p>${app.esc(g.prompt)}</p></div>
+            ${mine ? `<div class="td-actions"><button class="btn primary" data-done>✅ Done</button>
+              ${g.swapped ? '' : '<button class="btn" data-swap>🔄 Swap</button>'}<button class="btn ghost" data-chicken>🐔 Chicken out</button></div>`
+            : g.spinner === me ? '<div class="td-actions"><button class="btn primary" data-done>✅ They did it</button></div>'
+            : `<p class="muted" style="text-align:center">Waiting for ${app.pname(g.target)}… ${app.timer(g.endsAt)}</p>`}`;
+        }
+        el.innerHTML = `<div class="td">
+          <p class="status">Spin ${g.turn}/${g.turns}</p>
+          <div class="td-circle">${seats}<div class="td-bottle" style="transform:translate(-50%,-50%) rotate(${shownAngle ?? g.spinAngle}deg)">${BOTTLE}</div></div>
+          <div class="td-panel">${panel}</div></div>`;
+        const bottle = el.querySelector('.td-bottle');
+        if (shownAngle !== g.spinAngle) {
+          // Animate the spin from where the bottle was to where the server says it lands.
+          requestAnimationFrame(() => {
+            bottle.style.transition = shownAngle === null ? 'none' : 'transform 3s cubic-bezier(.15,.7,.2,1)';
+            bottle.style.transform = `translate(-50%,-50%) rotate(${g.spinAngle}deg)`;
+            shownAngle = g.spinAngle;
+          });
+        }
+        el.querySelector('[data-spin]')?.addEventListener('click', () => app.action({ type: 'spin' }));
+        el.querySelectorAll('[data-kind]').forEach((b) => (b.onclick = () => app.action({ type: 'choose', kind: b.dataset.kind })));
+        el.querySelector('[data-done]')?.addEventListener('click', () => app.action({ type: 'done' }));
+        el.querySelector('[data-swap]')?.addEventListener('click', () => app.action({ type: 'swap' }));
+        el.querySelector('[data-chicken]')?.addEventListener('click', () => app.action({ type: 'chicken' }));
+      },
+    });
+  })();
+
+  // ---------- Never Have I Ever ----------
+  (() => {
+    let app, el;
+    App.registerGame('neverhave', {
+      mount(c, a) { app = a; el = c; },
+      tag(g, id) {
+        if (!g || g.phase === 'over') return '';
+        if (g.phase === 'answer') return g.answered.includes(id) ? '🤐 answered' : '🤔';
+        return g.answers?.[id] ? '🙋 has!' : g.answers && id in g.answers ? '😇 never' : '';
+      },
+      update(g) {
+        if (g.phase === 'over') { el.innerHTML = app.resultsHtml(g.results, '🏆 Wildest lives'); app.bindResults(el); return; }
+        const online = app.state.players.filter((p) => p.connected).length;
+        let body;
+        if (g.phase === 'answer') {
+          body = g.mine === null
+            ? `<div class="nh-btns"><button class="nh-btn have" data-have="1">🙋<span>I have</span></button><button class="nh-btn never" data-have="0">🙅<span>Never</span></button></div>
+               <p class="muted">Answers stay secret until everyone has answered. ${g.answered.length}/${online} answered</p>`
+            : `<p class="status">${g.mine ? '🙋 You have… 👀' : '😇 You never have'}</p><p class="muted">Waiting for others… ${g.answered.length}/${online}</p>`;
+        } else {
+          const col = (have) => app.state.players.filter((p) => g.answers[p.id] === have)
+            .map((p) => `<div class="nh-person">${app.avatar(p, 36)}<span>${app.esc(p.name)}</span></div>`).join('') || '<span class="muted">nobody</span>';
+          body = `<div class="nh-reveal"><div><h4>🙋 Have</h4>${col(true)}</div><div><h4>😇 Never</h4>${col(false)}</div></div>`;
+        }
+        el.innerHTML = `<div class="nh">
+          <p class="status">${g.round}/${g.rounds} ${app.timer(g.endsAt)}</p>
+          <div class="nh-card">${app.esc(g.prompt)}</div>${body}</div>`;
+        el.querySelectorAll('[data-have]').forEach((b) => (b.onclick = () => app.action({ type: 'answer', have: b.dataset.have === '1' })));
+      },
+    });
+  })();
+
+  // ---------- Mafia ----------
+  (() => {
+    let app, el, showRole = true;
+    App.registerGame('mafia', {
+      mount(c, a) { app = a; el = c; showRole = true; },
+      tag(g, id) {
+        if (!g) return '';
+        if (!g.alive[id]) return `☠️ ${g.roles[id] ? g.roleInfo[g.roles[id]].name : 'out'}`;
+        if (g.phase === 'day' && g.votes?.[id]) return '🗳️ voted';
+        return '';
+      },
+      update(g) {
+        const me = app.pid;
+        const role = g.me;
+        const night = g.phase === 'night';
+        const roleName = (id) => g.roles[id] ? `${g.roleInfo[g.roles[id]].emoji} ${g.roleInfo[g.roles[id]].name}` : '';
+        const roleCard = role ? `<div class="mf-role ${role.team} ${showRole ? '' : 'hidden-role'}" data-toggle-role>
+            ${showRole ? `<div class="mf-emoji">${role.emoji}</div><div><small>Your secret role${role.alive ? '' : ' (eliminated 👻)'}</small><b>${role.name}</b>
+            <p>${role.blurb}</p>${g.team.length > 1 && role.role === 'mafia' ? `<p>🔪 Your team: ${g.team.map((id) => app.pname(id)).join(', ')}</p>` : ''}
+            <span class="muted">tap to hide</span></div>` : '<span>🔒 Tap to see your role</span>'}</div>` : '<p class="muted">You’re watching this game.</p>';
+
+        if (g.phase === 'over') {
+          const roles = g.order.map((id) => `<div class="mf-p ${g.alive[id] ? '' : 'dead'}">${app.avatar(app.player(id), 30)}<span>${app.pname(id)}</span><small>${roleName(id)}</small></div>`).join('');
+          el.innerHTML = `<div class="mafia"><div class="mf-banner ${g.winner}">${g.winner === 'village' ? '🎉 The Village wins!' : '🔪 The Mafia win!'}</div>
+            <div class="mf-grid">${roles}</div>${app.resultsHtml(g.results, 'Scores')}</div>`;
+          app.bindResults(el);
+          return;
+        }
+
+        // What can I do right now?
+        let instr = '', pickable = () => false, picked = null, act = null;
+        if (role?.alive && night) {
+          if (role.role === 'mafia') {
+            instr = 'Choose who to eliminate tonight. Agree with your team (Mafia chat is private at night).';
+            pickable = (id) => g.alive[id] && !g.team.includes(id); picked = g.mafiaVotes?.[me]; act = 'night';
+          } else if (role.role === 'doctor') {
+            instr = 'Choose someone to protect tonight.'; pickable = (id) => g.alive[id]; picked = g.mySave; act = 'night';
+          } else if (role.role === 'detective') {
+            instr = g.myCheck ? `You’re investigating ${app.pname(g.myCheck)}… result in the morning.` : 'Choose someone to investigate.';
+            pickable = (id) => g.alive[id] && id !== me && !g.myCheck; picked = g.myCheck; act = 'night';
+          } else instr = '😴 You’re asleep. Wait for morning…';
+        } else if (role?.alive && g.phase === 'day') {
+          instr = 'Discuss, then vote who to eliminate. Change your vote any time before everyone has voted.';
+          pickable = (id) => g.alive[id] && id !== me; picked = g.votes?.[me]; act = 'vote';
+        } else if (role && !role.alive) instr = '👻 You’re out, but you can watch and chat with other ghosts.';
+
+        const voteCount = (id) => Object.values(g.votes || {}).filter((t) => t === id).length;
+        const mafiaPicks = (id) => Object.entries(g.mafiaVotes || {}).filter(([, t]) => t === id).map(([v]) => app.pname(v));
+        const people = g.order.map((id) => {
+          const p = app.player(id);
+          const alive = g.alive[id];
+          const can = act && pickable(id);
+          const extra = [
+            !alive ? `<small>☠️ ${roleName(id)}</small>` : '',
+            g.team.includes(id) && role?.role === 'mafia' ? '<small>🔪 team</small>' : '',
+            night && role?.role === 'mafia' && mafiaPicks(id).length ? `<small>🎯 ${mafiaPicks(id).join(', ')}</small>` : '',
+            (g.phase === 'day' || g.phase === 'dusk') && voteCount(id) ? `<small>🗳️ ${voteCount(id)}</small>` : '',
+            role?.role === 'detective' && g.findings.find((f) => f.id === id) ? `<small>${g.findings.find((f) => f.id === id).mafia ? '🔴 Mafia!' : '🟢 innocent'}</small>` : '',
+          ].join('');
+          return `<button class="mf-p ${alive ? '' : 'dead'} ${picked === id ? 'on' : ''}" ${can ? `data-pick="${id}"` : 'disabled'}>
+            ${app.avatar(p, 34)}<span>${app.esc(p?.name || '?')}${id === me ? ' (you)' : ''}</span>${extra}</button>`;
+        }).join('');
+
+        const ev = g.lastEvent;
+        const news = g.phase === 'morning' && ev ? (ev.kind === 'killed' ? `☠️ ${app.pname(ev.id)} was eliminated in the night.` : ev.kind === 'saved' ? '💉 The Doctor saved someone! Nobody died.' : '🌅 A quiet night.')
+          : g.phase === 'dusk' && ev ? (ev.kind === 'voted' ? `⚖️ ${app.pname(ev.id)} was voted out. They were ${roleName(ev.id)}.` : '🤷 Nobody was voted out.') : '';
+        const banner = night ? `🌙 Night ${g.day}` : g.phase === 'day' ? `☀️ Day ${g.day}` : g.phase === 'morning' ? '🌅 Morning' : '🌆 Dusk';
+
+        el.innerHTML = `<div class="mafia ${night ? 'is-night' : ''}">
+          <div class="mf-banner">${banner} ${app.timer(g.endsAt)}</div>
+          ${roleCard}
+          ${news ? `<p class="status">${news}</p>` : ''}
+          ${instr ? `<p class="mf-instr">${instr}</p>` : ''}
+          ${g.phase === 'day' && role?.alive ? `<button class="btn small ${picked === 'skip' ? 'primary' : ''}" data-pick="skip">🤷 Skip vote ${voteCount('skip') ? `(${voteCount('skip')})` : ''}</button>` : ''}
+          <div class="mf-grid">${people}</div></div>`;
+        el.querySelector('[data-toggle-role]')?.addEventListener('click', () => { showRole = !showRole; this.update(g); });
+        el.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => app.action({ type: act, target: b.dataset.pick })));
+      },
+    });
+  })();
+})();

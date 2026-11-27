@@ -1,4 +1,10 @@
 module.exports = {
+  charades: require('./charades'),
+  truthdare: require('./truthdare'),
+  mafia: require('./mafia'),
+  neverhave: require('./neverhave'),
+  colorclash: require('./colorclash'),
+  snakes: require('./snakes'),
   scribble: require('./scribble'),
   imposter: require('./imposter'),
   trivia: require('./trivia'),

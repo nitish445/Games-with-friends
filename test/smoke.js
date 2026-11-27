@@ -16,6 +16,7 @@ function client(url, name) {
 }
 
 async function until(fn, label, ms = 3000) {
+  if (process.env.TRACE) console.log(new Date().toISOString().slice(14, 23), 'waiting:', label);
   const end = Date.now() + ms;
   while (Date.now() < end) { if (fn()) return; await wait(20); }
   throw new Error(`Timed out waiting for: ${label}`);
@@ -133,6 +134,102 @@ async function until(fn, label, ms = 3000) {
   await until(() => a.state.game.cards[0] !== null, 'card flipped');
   first.act({ type: 'flip', index: 1 });
   await until(() => a.state.game.flipped.length === 0 && (a.state.game.matched[0] || a.state.game.seats[a.state.game.turn] !== first.pid), 'pair resolved', 3000);
+
+  // --- Dumb Charades
+  await start('charades');
+  const actorC = byPid(a.state.game.actor);
+  assert.strictEqual(actorC.state.game.choices.length, 3, 'actor gets 3 choices');
+  actorC.act({ type: 'choose', index: 1 });
+  await until(() => actorC.state.game.phase === 'act', 'acting');
+  const movie = actorC.state.game.title;
+  const watchers = [a, b, c].filter((p) => p !== actorC);
+  assert.notStrictEqual(watchers[0].state.game.title, movie, 'guessers see a masked title');
+  actorC.act({ type: 'hint', kind: 'word', n: 1 });
+  await until(() => watchers[0].state.game.hints.length === 1, 'hint shown');
+  assert.match(watchers[0].state.game.hints[0].label, /Word 1/);
+  watchers[0].s.emit('chat', `The ${movie.toUpperCase()}!`);
+  await until(() => watchers[0].state.game.knows, 'charades guess (ignores "the", case and punctuation)');
+  watchers[1].s.emit('chat', movie);
+  await until(() => a.state.game.phase === 'reveal', 'charades reveal when everyone guessed');
+
+  // --- Never Have I Ever
+  await start('neverhave');
+  a.act({ type: 'answer', have: true }); b.act({ type: 'answer', have: false });
+  await wait(100);
+  assert.strictEqual(a.state.game.answers, null, 'answers stay secret until all answer');
+  c.act({ type: 'answer', have: true });
+  await until(() => a.state.game.phase === 'reveal', 'never reveal');
+  assert.strictEqual(a.state.game.answers[b.pid], false);
+  assert.strictEqual(score(a), 1); assert.strictEqual(score(b), 0);
+
+  // --- Truth or Dare
+  await start('truthdare');
+  const spinner = byPid(a.state.game.spinner);
+  spinner.act({ type: 'spin' });
+  await until(() => a.state.game.phase === 'choose', 'bottle stopped', 6000);
+  const target = byPid(a.state.game.target);
+  assert.notStrictEqual(target, spinner, 'bottle never picks the spinner');
+  target.act({ type: 'choose', kind: 'dare' });
+  await until(() => a.state.game.phase === 'task' && a.state.game.prompt, 'dare shown');
+  target.act({ type: 'done' });
+  await until(() => a.state.game.phase === 'spin' && a.state.game.spinner === target.pid, 'target spins next');
+  assert.strictEqual(score(target), 1);
+
+  // --- Snakes & Ladders
+  await start('snakes');
+  for (let i = 0; i < 25 && a.state.game.phase === 'play'; i++) {
+    const g = a.state.game, before = g.last?.rollId ?? 0;
+    byPid(g.seats[g.turn]).act({ type: 'roll' });
+    await until(() => (a.state.game.last?.rollId ?? 0) > before, 'roll');
+  }
+  assert.ok(Object.values(a.state.game.pos).every((n) => n >= 0 && n <= 100), 'positions on the board');
+  assert.ok(Object.values(a.state.game.pos).some((n) => n > 0), 'pieces moved');
+
+  // --- Color Clash
+  await start('colorclash');
+  const handTotal = () => Object.values(a.state.game.counts).reduce((x, y) => x + y, 0);
+  assert.strictEqual(handTotal(), 21, '7 cards each');
+  let moves = 0;
+  for (let i = 0; i < 30 && a.state.game.phase === 'play'; i++) {
+    const g0 = a.state.game, cur = byPid(g0.seats[g0.turn]);
+    await until(() => cur.state.game.seats[cur.state.game.turn] === cur.pid, 'own view in sync');
+    const v = cur.state.game, snapshot = JSON.stringify([a.state.game.turn, a.state.game.counts, a.state.game.top]);
+    if (v.playable.length) {
+      const card = v.hand.find((x) => x.id === v.playable[0]);
+      cur.act({ type: 'play', id: card.id, color: card.color === 'wild' ? 'blue' : undefined });
+    } else cur.act({ type: v.drew ? 'pass' : 'draw' });
+    await until(() => JSON.stringify([a.state.game.turn, a.state.game.counts, a.state.game.top]) !== snapshot || a.state.game.phase !== 'play', 'card game progressed');
+    moves++;
+  }
+  assert.ok(moves >= 10, 'played many card turns');
+
+  // --- Mafia (needs 4)
+  const d = client(url, 'Dee');
+  await new Promise((r) => d.s.on('connect', r));
+  await d.emit('room:join', { code, name: 'Dee', pid: d.pid });
+  await until(() => a.state.players.filter((p) => p.connected).length === 4, 'four players');
+  const four = [a, b, c, d];
+  const byPid4 = (pid) => four.find((x) => x.pid === pid);
+  await a.emit('game:start', 'mafia');
+  await until(() => four.every((p) => p.state.gameType === 'mafia' && p.state.game?.phase === 'night'), 'night 1');
+  const roleOf = (p) => p.state.game.me.role;
+  const mafiaP = four.find((p) => roleOf(p) === 'mafia');
+  const doctorP = four.find((p) => roleOf(p) === 'doctor');
+  assert.ok(mafiaP && doctorP, 'mafia and doctor dealt');
+  assert.ok(four.filter((p) => p !== mafiaP).every((p) => p.state.game.team.length === 0), 'only the mafia know the mafia');
+  const victim = four.find((p) => p !== mafiaP && p !== doctorP);
+  mafiaP.act({ type: 'night', target: victim.pid });
+  doctorP.act({ type: 'night', target: doctorP.pid });
+  await until(() => a.state.game.phase === 'morning', 'morning');
+  assert.strictEqual(a.state.game.alive[victim.pid], false, 'victim eliminated');
+  await until(() => a.state.game.phase === 'day', 'day', 9000);
+  four.filter((p) => a.state.game.alive[p.pid] && p !== mafiaP).forEach((p) => p.act({ type: 'vote', target: mafiaP.pid }));
+  mafiaP.act({ type: 'vote', target: doctorP.pid });
+  await until(() => a.state.game.phase === 'over', 'mafia over');
+  assert.strictEqual(a.state.game.winner, 'village');
+  await a.emit('game:stop');
+  d.emit('room:leave');
+  await until(() => a.state.players.length === 3, 'dee left');
 
   // --- Imposter
   await a.emit('game:start', 'imposter');

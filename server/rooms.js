@@ -111,12 +111,15 @@ class Room {
 }
 
 class RoomManager {
-  constructor(io) {
+  // opts.customCode: let room:create pass its own code (peer-to-peer hosts pick theirs first).
+  constructor(io, opts = {}) {
     this.io = io;
+    this.opts = opts;
     this.rooms = new Map();
   }
 
-  newCode() {
+  newCode(preferred) {
+    if (preferred && /^[A-Z0-9]{4}$/.test(preferred) && !this.rooms.has(preferred)) return preferred;
     let code;
     do {
       code = Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
@@ -157,10 +160,10 @@ class RoomManager {
     const validPid = (pid) => typeof pid === 'string' && /^[a-zA-Z0-9_-]{6,40}$/.test(pid);
     const reply = (cb, data) => typeof cb === 'function' && cb(data);
 
-    socket.on('room:create', ({ name, pid } = {}, cb) => {
+    socket.on('room:create', ({ name, pid, code: wanted } = {}, cb) => {
       if (!validPid(pid)) return reply(cb, { error: 'Bad player id' });
       this.leave(socket);
-      const code = this.newCode();
+      const code = this.newCode(this.opts.customCode ? clean(wanted, 4).toUpperCase() : null);
       const room = new Room(this.io, code, (r) => this.rooms.delete(r.code));
       this.rooms.set(code, room);
       const error = this.join(socket, room, pid, name);

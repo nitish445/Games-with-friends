@@ -1,12 +1,13 @@
 {
   "name": "games-with-friends",
   "version": "1.0.0",
-  "description": "Real-time multiplayer party games to play with friends in the browser: Scribble, Imposter, Tic-Tac-Toe, Connect Four and RPS Showdown.",
+  "description": "Multiplayer party games for friends in the browser. Runs on Vercel (peer-to-peer) or a Node server.",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
-    "test": "node test/smoke.js"
+    "test": "node test/smoke.js",
+    "build": "node scripts/build.js"
   },
   "engines": {
     "node": ">=18"
@@ -17,6 +18,8 @@
     "socket.io": "^4.8.4"
   },
   "devDependencies": {
+    "esbuild": "^0.24.2",
+    "peerjs": "^1.5.5",
     "socket.io-client": "^4.8.4"
   }
 }

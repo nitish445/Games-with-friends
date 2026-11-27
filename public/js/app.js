@@ -32,7 +32,7 @@
     current: null, // { type, ui }
 
     registerGame(type, ui) { this.games[type] = ui; },
-    action(data) { this.socket.emit('game:action', data); },
+    action(data) { this.socket?.emit('game:action', data); },
     player(id) { return this.state?.players.find((p) => p.id === id); },
     pname(id) { return esc(this.player(id)?.name ?? '?'); },
     isHost() { return this.state && this.state.hostId === this.pid; },
@@ -60,7 +60,7 @@
     },
     bindResults(el) {
       el.querySelector('[data-again]')?.addEventListener('click', () => this.startGame(this.state.gameType));
-      el.querySelector('[data-lobby]')?.addEventListener('click', () => this.socket.emit('game:stop'));
+      el.querySelector('[data-lobby]')?.addEventListener('click', () => this.socket?.emit('game:stop'));
     },
     startGame(type) {
       this.socket.emit('game:start', type, (res) => res?.error && this.toast(res.error));
@@ -73,35 +73,43 @@
       const urlCode = new URLSearchParams(location.search).get('room');
       if (urlCode) codeInput.value = urlCode.toUpperCase();
 
-      const NO_SERVER = 'Can’t reach the game server. This site only works when the Node server is running '
-        + '(<code>npm start</code>, or a host like Render/Railway). Static hosts such as GitHub Pages, Netlify or Vercel, '
-        + 'or opening index.html directly, won’t work. See the README.';
-      const showError = (msg, html) => { const e = $('#homeError'); e[html ? 'innerHTML' : 'textContent'] = msg; };
+      const showError = (msg) => { $('#homeError').textContent = msg; };
       const status = (t) => { $('#connStatus').textContent = t; };
+      const busy = (on) => { $('#createBtn').disabled = on; $('#joinBtn').disabled = on; };
 
-      if (typeof io !== 'function') {
-        // The Socket.IO client is served by our own server, so its absence means no server.
-        const fail = () => showError(NO_SERVER, true);
-        $('#createBtn').onclick = fail;
-        $('#joinBtn').onclick = fail;
-        fail();
-        status('🔴 Offline');
+      // Two ways to play:
+      //  - "server": the Node server (npm start / Render / Railway) serves the Socket.IO client.
+      //  - "p2p": static hosting (Vercel etc.). The room creator's tab runs the game, friends connect over WebRTC.
+      this.mode = typeof io === 'function' ? 'server' : window.Net ? 'p2p' : 'none';
+      if (this.mode === 'none') {
+        showError('Couldn’t load the game files. Please refresh the page.');
         return;
       }
 
-      this.socket = io({ reconnectionDelayMax: 3000 });
-      const s = this.socket;
-      status('🟡 Connecting to server…');
-      s.on('connect', () => { status('🟢 Connected'); if ($('#homeError').innerHTML.includes('game server')) showError(''); });
-      s.on('disconnect', () => status('🟡 Reconnecting…'));
-      s.on('connect_error', () => { status('🔴 Can’t reach server — retrying…'); if (!this.state) showError(NO_SERVER, true); });
+      // Emit with an acknowledgement, and report instead of hanging if nothing answers.
+      const request = (sock, ev, data) => new Promise((resolve) => {
+        sock.timeout(10000).emit(ev, data, (err, res) => resolve(err ? { error: 'No response, please try again.' } : res));
+      });
 
-      // Emit with an acknowledgement, and tell the user instead of hanging if nothing answers.
-      const request = (ev, data, cb) => {
-        if (!s.connected) { showError(NO_SERVER, true); return; }
-        showError('Connecting…');
-        s.timeout(8000).emit(ev, data, (err, res) => cb(err ? { error: 'The server didn’t respond — please try again.' } : res));
+      const enter = (res) => {
+        showError('');
+        store.set('gwf-room', res.code);
+        history.replaceState(null, '', `${location.pathname}?room=${res.code}`);
+        $('#home').classList.add('hidden');
+        $('#room').classList.remove('hidden');
+        $('#chatLog').innerHTML = '';
+        if (this.socket.isHost) this.system('You’re hosting this room from this tab. Keep it open: closing or refreshing it ends the room for everyone.');
       };
+
+      if (this.mode === 'server') {
+        this.socket = io({ reconnectionDelayMax: 3000 });
+        this.attach(this.socket);
+        status('🟡 Connecting to server…');
+        this.socket.on('connect', () => status('🟢 Connected'));
+        this.socket.on('connect_error', () => status('🔴 Can’t reach the server, retrying…'));
+      } else {
+        status('🌐 Peer-to-peer mode: the room runs in the creator’s browser');
+      }
 
       const getName = () => {
         const n = nameInput.value.trim();
@@ -109,56 +117,121 @@
         store.set('gwf-name', n, true);
         return n;
       };
-      const enter = (res) => {
-        if (res?.error) { showError(res.error); return; }
-        showError('');
-        store.set('gwf-room', res.code);
-        history.replaceState(null, '', `?room=${res.code}`);
-        $('#home').classList.add('hidden');
-        $('#room').classList.remove('hidden');
-        $('#chatLog').innerHTML = '';
+
+      const create = async () => {
+        const name = getName();
+        if (!name) return;
+        busy(true);
+        showError('Creating room…');
+        try {
+          let wanted;
+          if (this.mode === 'p2p') {
+            const { socket, code } = await Net.startHost();
+            this.socket = socket;
+            this.attach(socket);
+            wanted = code;
+          } else if (!this.socket.connected) {
+            throw new Error('Can’t reach the game server right now. Please try again in a moment.');
+          }
+          const res = await request(this.socket, 'room:create', { name, pid, code: wanted });
+          if (res?.error) throw new Error(res.error);
+          enter(res);
+        } catch (e) {
+          this.dropP2P();
+          showError(e.message || 'Something went wrong, please try again.');
+        } finally { busy(false); }
       };
-      $('#createBtn').onclick = () => { const name = getName(); if (name) request('room:create', { name, pid }, enter); };
-      const join = () => {
+
+      const join = async () => {
         const name = getName();
         const code = codeInput.value.trim().toUpperCase();
         if (!name) return;
         if (code.length !== 4) { showError('Enter the 4-letter room code'); return; }
-        request('room:join', { code, name, pid }, enter);
+        busy(true);
+        showError('Joining…');
+        try {
+          if (this.mode === 'p2p') {
+            this.dropP2P();
+            this.socket = await Net.joinHost(code);
+            this.attach(this.socket);
+          } else if (!this.socket.connected) {
+            throw new Error('Can’t reach the game server right now. Please try again in a moment.');
+          }
+          const res = await request(this.socket, 'room:join', { code, name, pid });
+          if (res?.error) throw new Error(res.error);
+          enter(res);
+        } catch (e) {
+          this.dropP2P();
+          showError(e.message || 'Couldn’t join, please try again.');
+        } finally { busy(false); }
       };
+
+      $('#createBtn').onclick = create;
       $('#joinBtn').onclick = join;
       codeInput.addEventListener('keydown', (e) => e.key === 'Enter' && join());
-      nameInput.addEventListener('keydown', (e) => e.key === 'Enter' && (codeInput.value.trim() ? join() : $('#createBtn').click()));
-      // Arriving via an invite link with a saved name: join as soon as we're connected.
-      if (urlCode && nameInput.value) s.once('connect', join);
-      else (nameInput.value ? codeInput : nameInput).focus();
+      nameInput.addEventListener('keydown', (e) => e.key === 'Enter' && (codeInput.value.trim() ? join() : create()));
 
-      // Auto-rejoin after a dropped connection or page refresh.
-      s.on('connect', () => {
-        const code = store.get('gwf-room', null);
-        const name = store.get('gwf-name', null);
-        if (this.state && code && name) s.emit('room:join', { code, name, pid }, (res) => res?.error && this.leaveToHome(res.error));
-      });
+      // Arriving via an invite link with a saved name: join straight away.
+      if (urlCode && nameInput.value) {
+        if (this.mode === 'p2p' || this.socket.connected) join();
+        else this.socket.once('connect', join);
+      } else (nameInput.value ? codeInput : nameInput).focus();
 
       $('#copyLink').onclick = async () => {
         const url = `${location.origin}${location.pathname}?room=${this.state.code}`;
         try { await navigator.clipboard.writeText(url); this.toast('Invite link copied!'); } catch { prompt('Copy this link:', url); }
       };
-      $('#leaveBtn').onclick = () => { s.emit('room:leave'); this.leaveToHome(); };
-      $('#stopBtn').onclick = () => { if (confirm('End the game for everyone?')) s.emit('game:stop'); };
+      $('#leaveBtn').onclick = () => {
+        if (this.socket?.isHost && !confirm('You’re the host. Leaving closes the room for everyone. Leave?')) return;
+        this.socket?.emit('room:leave');
+        setTimeout(() => this.dropP2P(), 200);
+        this.leaveToHome();
+      };
+      $('#stopBtn').onclick = () => { if (confirm('End the game for everyone?')) this.socket.emit('game:stop'); };
       $('#chatForm').onsubmit = (e) => {
         e.preventDefault();
         const t = $('#chatInput').value.trim();
-        if (t) s.emit('chat', t);
+        if (t) this.socket?.emit('chat', t);
         $('#chatInput').value = '';
       };
 
-      s.on('room:state', (st) => this.render(st));
-      s.on('chat', (m) => this.addChat(m));
-      s.on('draw', (op) => this.current?.ui.onDraw?.(op));
+      // A peer-to-peer host closing their tab ends the room, so ask first.
+      window.addEventListener('beforeunload', (e) => {
+        if (this.socket?.isHost && this.state) { e.preventDefault(); e.returnValue = ''; }
+      });
 
       setInterval(() => this.tickTimers(), 250);
     },
+
+    // Wire a socket (Socket.IO or peer-to-peer) to the UI.
+    attach(s) {
+      s.on('room:state', (st) => { if (s === this.socket) this.render(st); });
+      s.on('chat', (m) => { if (s === this.socket) this.addChat(m); });
+      s.on('draw', (op) => { if (s === this.socket) this.current?.ui.onDraw?.(op); });
+      s.on('disconnect', () => { if (s === this.socket && this.state) this.toast('Connection lost, reconnecting…'); });
+      // Rejoin after a dropped connection (same player id, so score and seat are kept).
+      s.on('connect', () => {
+        const code = store.get('gwf-room', null);
+        const name = store.get('gwf-name', null);
+        if (s === this.socket && this.state && code && name) {
+          s.emit('room:join', { code, name, pid: this.pid }, (res) => (res?.error ? this.leaveToHome(res.error) : this.toast('Reconnected!')));
+        }
+      });
+      s.on('host-lost', () => {
+        if (s !== this.socket) return;
+        this.dropP2P();
+        this.leaveToHome('Lost connection to the host. They may have closed the room.');
+      });
+    },
+
+    dropP2P() {
+      if (this.mode === 'p2p' && this.socket) {
+        this.socket.disconnect();
+        this.socket = null;
+      }
+    },
+
+    system(text) { this.addChat({ system: true, kind: 'warn', text }); },
 
     leaveToHome(err) {
       this.unmountGame();

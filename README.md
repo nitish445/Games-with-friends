@@ -14,46 +14,56 @@ Real-time party games you play in the browser with friends. Create a room, share
 
 Also included: room chat, a live scoreboard, host controls, and reconnects. If you refresh the page you keep your seat and score.
 
-## Run it locally
+## Deploy on Vercel (recommended, free)
+
+1. In [vercel.com](https://vercel.com) → **Add New → Project** → import this GitHub repo.
+2. Leave the settings as they are. `vercel.json` already sets the build (`npm run build`) and output folder (`public`).
+3. Deploy, then share your `https://<project>.vercel.app` link.
+
+**How it works on Vercel:** Vercel can't run an always-on game server, so the site runs in **peer-to-peer mode**.
+Whoever clicks **Create a room** hosts the game inside their own browser tab, and friends connect to that tab directly
+(WebRTC via [PeerJS](https://peerjs.com); its free public service only introduces the browsers to each other).
+No accounts or API keys are needed.
+
+Things to know in peer-to-peer mode:
+- **The host must keep their tab open.** Closing or refreshing it ends the room (you'll get a warning first). Guests can refresh freely and keep their score.
+- On a few strict networks (some offices, schools or mobile carriers), direct connections can be blocked. If a friend can't join, try another network such as Wi-Fi instead of mobile data, or let someone else host.
+
+## Other ways to run it
+
+The same app also runs as a classic server (Express + Socket.IO), where rooms live on the server and nobody has to stay "host":
 
 ```bash
 npm install
-npm start
+npm start          # http://localhost:3000
 ```
 
-Open http://localhost:3000. To play with friends on the same Wi-Fi, share `http://<your-computer's-LAN-IP>:3000`.
+- **Render**: dashboard.render.com → New → Blueprint → pick this repo (uses `render.yaml`).
+- **Railway / Fly.io / Heroku**: deploy as-is (`npm install`, `npm start`; reads `PORT`).
+- **Share from your own computer**: `npm start`, then `npx localtunnel --port 3000` and send friends the URL.
 
-## Play online with friends anywhere
-
-> ⚠️ This needs a **running Node.js server**: it keeps the rooms and relays moves in real time.
-> Opening `public/index.html` directly, or hosting the `public/` folder on GitHub Pages, Netlify or Vercel,
-> shows the landing page, but **Create/Join won't work**. The page will tell you it can't reach the game server.
-
-**Easiest: Render (free).** Push this repo to GitHub, then go to [dashboard.render.com](https://dashboard.render.com) → **New → Blueprint** → pick this repo. It reads `render.yaml` and deploys automatically. Share the `https://….onrender.com` URL with friends. (Free instances sleep when idle; the first visit can take ~30s to wake up.)
-
-Other options:
-- **Railway / Fly.io / Heroku**: deploy as-is (`npm install`, `npm start`). The app reads `PORT` from the environment.
-- **Quick share from your own computer**: run `npm start`, then in a second terminal `npx localtunnel --port 3000` (or `cloudflared tunnel --url http://localhost:3000`) and send friends the URL it prints.
-
-Rooms live in memory, so restarting the server clears them.
+The page picks the mode automatically: Socket.IO when the Node server is present, peer-to-peer otherwise.
 
 ## Development
 
 ```bash
 npm run dev   # restart on file changes
 npm test      # end-to-end smoke test: plays every game with 3 simulated players
+npm run build # rebuild public/js/p2p.bundle.js (peer-to-peer layer) after changing server/ or client-net/
 ```
 
 ### Project layout
 
 ```
 server/
-  index.js          Express + Socket.IO bootstrap
+  index.js          Express + Socket.IO bootstrap (server mode)
   rooms.js          rooms, players, host, chat, reconnects
   games/            one module per game (server-authoritative rules & timers)
     scribble.js imposter.js duel.js tictactoe.js connect4.js rps.js words.js
+client-net/index.js  peer-to-peer mode: runs server/rooms.js in the host's browser over WebRTC
 public/
   index.html style.css
+  js/p2p.bundle.js  built from client-net/ (committed, and rebuilt by Vercel)
   js/app.js         client core: lobby, players, chat
   js/games/*.js     one UI module per game
 test/smoke.js

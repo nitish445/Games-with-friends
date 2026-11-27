@@ -37,6 +37,9 @@
     games: {},
     current: null, // { type, ui }
 
+    // Phones/tablets: used for "Tap" vs "Click" wording and native sharing.
+    touch: window.matchMedia?.('(pointer: coarse)').matches ?? false,
+
     registerGame(type, ui) { this.games[type] = ui; },
     action(data) { this.socket?.emit('game:action', data); },
     player(id) { return this.state?.players.find((p) => p.id === id); },
@@ -103,7 +106,12 @@
         history.replaceState(null, '', `${location.pathname}?room=${res.code}`);
         $('#home').classList.add('hidden');
         $('#room').classList.remove('hidden');
+        document.body.classList.add('in-room');
         $('#chatLog').innerHTML = '';
+        this.setUnread(0);
+        this.chatChoice = {};
+        this.lastChatKey = null;
+        setTimeout(() => this.wake?.(), 0);
         if (this.socket.isHost) this.system('You’re hosting this room from this tab. Keep it open: closing or refreshing it ends the room for everyone.');
       };
 
@@ -185,6 +193,10 @@
 
       $('#copyLink').onclick = async () => {
         const url = `${location.origin}${location.pathname}?room=${this.state.code}`;
+        if (this.touch && navigator.share) {
+          try { await navigator.share({ title: 'Games with Friends', text: `Join my game room ${this.state.code}!`, url }); return; }
+          catch (e) { if (e?.name === 'AbortError') return; }
+        }
         try { await navigator.clipboard.writeText(url); this.toast('Invite link copied!'); } catch { prompt('Copy this link:', url); }
       };
       $('#leaveBtn').onclick = () => {
@@ -206,7 +218,65 @@
         if (this.socket?.isHost && this.state) { e.preventDefault(); e.returnValue = ''; }
       });
 
+      this.setupMobile();
       setInterval(() => this.tickTimers(), 250);
+    },
+
+    setupMobile() {
+      // Size the room to the *visible* area, so the on-screen keyboard never hides the chat box or the game.
+      const vv = window.visualViewport;
+      const fit = () => {
+        const h = vv ? vv.height : window.innerHeight;
+        document.documentElement.style.setProperty('--app-h', `${Math.round(h)}px`);
+        const kb = !!vv && window.innerHeight - vv.height > 120 && document.activeElement?.tagName === 'INPUT';
+        document.body.classList.toggle('kb-open', kb);
+        if (document.body.classList.contains('in-room') && window.scrollY) window.scrollTo(0, 0);
+      };
+      (vv || window).addEventListener('resize', fit);
+      vv?.addEventListener('scroll', fit);
+      window.addEventListener('orientationchange', () => setTimeout(fit, 300));
+      document.addEventListener('focusin', () => setTimeout(fit, 50));
+      document.addEventListener('focusout', () => setTimeout(fit, 50));
+      fit();
+
+      // Phones: during most games the chat shrinks to a one-line ticker so the game gets the space.
+      // The 💬 button expands it; that choice sticks until the game changes.
+      this.unread = 0;
+      this.chatChoice = {};
+      $('#chatToggle').addEventListener('click', () => {
+        const key = this.state?.gameType || 'lobby';
+        this.chatChoice[key] = !$('.chat').classList.contains('collapsed');
+        this.applyChatMode();
+        $('#chatLog').scrollTop = $('#chatLog').scrollHeight;
+      });
+
+      // Keep the screen on while in a room (a sleeping phone drops the connection, and a sleeping host ends the room).
+      const wake = async () => {
+        if (!document.body.classList.contains('in-room') || document.visibilityState !== 'visible' || !navigator.wakeLock || this.wakeLock) return;
+        try {
+          this.wakeLock = await navigator.wakeLock.request('screen');
+          this.wakeLock.addEventListener('release', () => { this.wakeLock = null; });
+        } catch { /* not allowed (e.g. battery saver) */ }
+      };
+      this.wake = wake;
+      document.addEventListener('visibilitychange', wake);
+    },
+
+    applyChatMode() {
+      const key = this.state?.gameType || 'lobby';
+      const chatty = key === 'lobby';
+      const collapsed = this.chatChoice?.[key] ?? !chatty;
+      $('.chat').classList.toggle('collapsed', collapsed);
+      if (!collapsed) this.setUnread(0);
+      const log = $('#chatLog');
+      log.scrollTop = log.scrollHeight;
+    },
+
+    setUnread(n) {
+      this.unread = n;
+      const b = $('#chatBadge');
+      b.textContent = n > 9 ? '9+' : String(n);
+      b.classList.toggle('hidden', !n);
     },
 
     // Wire a socket (Socket.IO or peer-to-peer) to the UI.
@@ -246,6 +316,8 @@
       history.replaceState(null, '', location.pathname);
       $('#room').classList.add('hidden');
       $('#home').classList.remove('hidden');
+      document.body.classList.remove('in-room');
+      this.wakeLock?.release().catch(() => {});
       $('#homeError').textContent = err || '';
     },
 
@@ -267,6 +339,8 @@
         if (m.secret) li.className = 'secret';
         li.innerHTML = `<b style="color:${m.color}">${esc(m.name)}:</b>${esc(m.text)}`;
       }
+      if (!m.system && $('.chat').classList.contains('collapsed') && window.matchMedia('(max-width: 560px)').matches) this.setUnread(this.unread + 1);
+      if (m.system && m.kind === 'good') li.classList.add('flash');
       const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
       log.appendChild(li);
       while (log.children.length > 200) log.firstChild.remove();
@@ -286,9 +360,12 @@
       $('#gameTitle').textContent = title ? `${GAMES.find((g) => g.type === st.gameType).emoji} ${title}` : '';
       $('#stopBtn').classList.toggle('hidden', !this.isHost());
       $('#chatTitle').textContent = st.gameType === 'scribble' ? 'Chat & guesses' : 'Chat';
+      $('#chatInput').placeholder = st.gameType === 'scribble' ? 'Type your guess…' : 'Say something…';
+      if (this.lastChatKey !== (st.gameType || 'lobby')) { this.lastChatKey = st.gameType || 'lobby'; this.applyChatMode(); }
 
       const stage = $('#stage');
       if (!st.gameType) {
+        if (this.current) stage.scrollTop = 0;
         this.unmountGame();
         this.renderLobby(stage);
         this.renderPlayers();
@@ -299,6 +376,7 @@
         stage.innerHTML = '';
         const ui = this.games[st.gameType];
         this.current = { type: st.gameType, ui };
+        stage.scrollTop = 0; // a new game starts at the top, not where the last one was scrolled
         ui.mount(stage, this);
       }
       this.current.ui.update(st.game, st);
@@ -319,6 +397,14 @@
             ${this.avatar(p)}<span class="pname">${esc(p.name)}<small>${tags || '&nbsp;'}</small></span>
             ${st.gameType ? `<span class="pscore">${p.score}</span>` : ''}</li>`;
         }).join('');
+        // Compact chips for phones/tablets, where the side panel is hidden.
+        $('#playerStrip').innerHTML = [...st.players]
+          .sort((a, b) => (st.gameType ? b.score - a.score : 0))
+          .map((p) => {
+            const tag = this.current?.ui.tag?.(st.game, p.id) || (p.id === st.hostId ? '👑 host' : '');
+            return `<div class="chip ${p.id === this.pid ? 'me' : ''} ${p.connected ? '' : 'off'} ${hl.includes(p.id) ? 'hl' : ''}" title="${esc(tag)}">
+              ${this.avatar(p, 24)}<span class="cname">${esc(p.name)}${p.id === st.hostId ? ' 👑' : ''}</span>${st.gameType ? `<span class="cscore">${p.score}</span>` : ''}</div>`;
+          }).join('');
     },
 
     renderLobby(stage) {
@@ -332,7 +418,7 @@
           <button class="game-card" data-type="${g.type}" ${!host || n < g.min ? 'disabled' : ''}>
             <span class="emoji">${g.emoji}</span><span class="gt">${g.title}</span>
             <span class="gd">${g.desc}</span>
-            <span class="gp">${n < g.min ? `Needs ${g.min}+ players` : host ? 'Click to start ▶' : `${g.min}+ players`}</span>
+            <span class="gp">${n < g.min ? `Needs ${g.min}+ players` : host ? `${this.touch ? 'Tap' : 'Click'} to start ▶` : `${g.min}+ players`}</span>
           </button>`).join('')}
         </div>
         <div class="invite">📨 Invite friends: <code>${esc(url)}</code> <span>or room code <b style="color:var(--accent)">${this.state.code}</b></span></div>

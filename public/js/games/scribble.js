@@ -106,16 +106,18 @@
   }
 
   function renderTools() {
+    // Two groups: a colour strip (swipeable on phones) and sizes + tool buttons.
     tools.innerHTML = `
-      ${COLORS.map((c) => `<button class="swatch ${c === color && tool !== 'eraser' ? 'on' : ''}" data-color="${c}" style="background:${c}" title="${c}"></button>`).join('')}
-      <span style="width:8px"></span>
-      ${SIZES.map((s) => `<button class="size ${s === size ? 'on' : ''}" data-size="${s}" title="Brush size"><i style="width:${Math.min(24, s)}px;height:${Math.min(24, s)}px"></i></button>`).join('')}
-      <span style="width:8px"></span>
-      <button class="btn small tool ${tool === 'brush' ? 'on' : ''}" data-tool="brush" title="Brush">🖌️</button>
-      <button class="btn small tool ${tool === 'fill' ? 'on' : ''}" data-tool="fill" title="Fill bucket">🪣</button>
-      <button class="btn small tool ${tool === 'eraser' ? 'on' : ''}" data-tool="eraser" title="Eraser">🧽</button>
-      <button class="btn small" data-undo title="Undo">↶ Undo</button>
-      <button class="btn small" data-clear title="Clear canvas">🗑️ Clear</button>`;
+      <div class="sc-colors">${COLORS.map((c) => `<button class="swatch ${c === color && tool !== 'eraser' ? 'on' : ''}" data-color="${c}" style="background:${c}" title="${c}"></button>`).join('')}</div>
+      <div class="sc-actions">
+        ${SIZES.map((s) => `<button class="size ${s === size ? 'on' : ''}" data-size="${s}" title="Brush size"><i style="width:${Math.min(24, s)}px;height:${Math.min(24, s)}px"></i></button>`).join('')}
+        <button class="size size-cycle on" data-cycle title="Brush size (tap to change)"><i style="width:${Math.min(24, size)}px;height:${Math.min(24, size)}px"></i></button>
+        <button class="btn small tool ${tool === 'brush' ? 'on' : ''}" data-tool="brush" title="Brush">🖌️</button>
+        <button class="btn small tool ${tool === 'fill' ? 'on' : ''}" data-tool="fill" title="Fill bucket">🪣</button>
+        <button class="btn small tool ${tool === 'eraser' ? 'on' : ''}" data-tool="eraser" title="Eraser">🧽</button>
+        <button class="btn small tool" data-undo title="Undo">↶<span class="long-label"> Undo</span></button>
+        <button class="btn small tool" data-clear title="Clear canvas">🗑️<span class="long-label"> Clear</span></button>
+      </div>`;
   }
 
   function onToolClick(e) {
@@ -123,6 +125,7 @@
     if (!b) return;
     if (b.dataset.color) { color = b.dataset.color; if (tool === 'eraser') tool = 'brush'; }
     if (b.dataset.size) size = Number(b.dataset.size);
+    if ('cycle' in b.dataset) size = SIZES[(SIZES.indexOf(size) + 1) % SIZES.length];
     if (b.dataset.tool) tool = b.dataset.tool;
     if ('undo' in b.dataset) app.action({ type: 'undo' });
     if ('clear' in b.dataset) app.action({ type: 'clear' });
@@ -201,7 +204,7 @@
           ? `<small>Draw this:</small>${app.esc(g.word)}`
           : g.knows
             ? `<small>You got it! 🎉</small>${app.esc(g.word)}`
-            : `<small>Guess the word (${letters} letters) — type in chat</small>${app.esc(spaced(g.word))}`;
+            : `<small>Guess the word · ${letters} letters</small>${app.esc(spaced(g.word))}`;
       } else if (g.phase === 'choosing') {
         wordEl.innerHTML = `<small>${g.drawer === me ? 'Your turn!' : `${drawerName} is choosing`}</small>…`;
       } else if (g.phase === 'reveal') {

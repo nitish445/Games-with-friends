@@ -18,6 +18,15 @@ Real-time party games you play in the browser with friends. Create a room, share
 | 🃏 **Memory Match** | 2–8 | Take turns flipping two cards; find a pair to score and flip again. |
 | ✊ **RPS Showdown** | 2–12 | Everyone throws rock/paper/scissors at once and scores a point for each player they beat. 5 rounds. |
 
+### Works on any phone
+
+The site adapts to every screen, from small phones (iPhone SE, folded Galaxy Fold at 280px) to large phones, landscape, tablets and desktop:
+- **Portrait phones**: the game fills the screen; chat docks at the bottom as a one-line ticker (tap 💬 to expand); players show as a swipeable row of chips.
+- **On-screen keyboard aware**: the layout shrinks to the visible area so the keyboard never covers the chat box or the game.
+- **Touch-first**: finger drawing in Scribble, tap targets sized for thumbs, no double-tap zoom or text selection on buttons, and inputs that don't trigger iOS auto-zoom.
+- **Notch / home-indicator safe**, works in portrait and landscape, keeps the screen awake during games, and **Invite** opens the phone's share sheet (WhatsApp, Messages…).
+- **Add to Home Screen** to run it full-screen like an app.
+
 Also included: room chat, a live scoreboard, host controls, and reconnects. If you refresh the page you keep your seat and score.
 
 ## Deploy on Vercel (recommended, free)

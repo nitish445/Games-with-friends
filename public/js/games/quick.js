@@ -119,10 +119,10 @@
       let cls, text;
       if (g.phase === 'wait') {
         cls = c?.early ? 'early' : 'wait';
-        text = c?.early ? 'Too soon! 😬<small>Wait for the next round</small>' : 'Wait for green…<small>Click or press Space when it turns green</small>';
+        text = c?.early ? 'Too soon! 😬<small>Wait for the next round</small>' : `Wait for green…<small>${App.touch ? 'Tap the moment it turns green' : 'Click or press Space when it turns green'}</small>`;
       } else if (g.phase === 'go') {
         cls = c ? (c.early ? 'early' : 'done') : 'go';
-        text = c ? (c.early ? 'Too soon! 😬' : `${c.ms} ms<small>Waiting for the others…</small>`) : 'CLICK! ⚡';
+        text = c ? (c.early ? 'Too soon! 😬' : `${c.ms} ms<small>Waiting for the others…</small>`) : (App.touch ? 'TAP! ⚡' : 'CLICK! ⚡');
       } else {
         cls = 'done';
         text = c?.early ? 'Too soon this round 😬' : c?.ms ? `${c.ms} ms${c.pts ? `<small>+${c.pts} points</small>` : ''}` : 'Too slow 🐢';

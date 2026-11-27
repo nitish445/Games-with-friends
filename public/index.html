@@ -2,7 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#14122b" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Games" />
+  <meta name="format-detection" content="telephone=no" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>Games with Friends</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>" />
   <link rel="stylesheet" href="style.css" />
@@ -15,12 +23,12 @@
       <p class="tagline">Make a room, send the link, play together. No sign-up.</p>
       <label class="field">
         <span>Your name</span>
-        <input id="nameInput" maxlength="16" placeholder="e.g. Sam" autocomplete="nickname" />
+        <input id="nameInput" maxlength="16" placeholder="e.g. Sam" autocomplete="nickname" enterkeyhint="go" />
       </label>
       <button id="createBtn" class="btn primary big">Create a room</button>
       <div class="divider"><span>or join one</span></div>
       <div class="join-row">
-        <input id="codeInput" maxlength="4" placeholder="CODE" autocomplete="off" />
+        <input id="codeInput" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" />
         <button id="joinBtn" class="btn">Join</button>
       </div>
       <p id="homeError" class="error" role="alert"></p>
@@ -36,11 +44,12 @@
     <header class="topbar">
       <div class="brand">🎲 <span>Games with Friends</span></div>
       <div class="room-code">
-        Room <strong id="roomCode">----</strong>
-        <button id="copyLink" class="btn small">Copy invite link</button>
+        <span>Room</span> <strong id="roomCode">----</strong>
+        <button id="copyLink" class="btn small"><span class="long-label">Copy invite link</span><span class="short-label">🔗 Invite</span></button>
       </div>
       <button id="leaveBtn" class="btn small ghost">Leave</button>
     </header>
+    <div id="playerStrip" class="player-strip" aria-label="Players"></div>
     <div class="layout">
       <aside class="players panel">
         <h2>Players <span id="playerCount" class="muted"></span></h2>
@@ -57,7 +66,8 @@
         <h2 id="chatTitle">Chat</h2>
         <ul id="chatLog"></ul>
         <form id="chatForm">
-          <input id="chatInput" maxlength="200" placeholder="Say something…" autocomplete="off" />
+          <input id="chatInput" maxlength="200" placeholder="Say something…" autocomplete="off" enterkeyhint="send" />
+          <button type="button" id="chatToggle" class="chat-toggle" aria-label="Show or hide chat messages">💬<span id="chatBadge" class="badge hidden"></span></button>
         </form>
       </aside>
     </div>

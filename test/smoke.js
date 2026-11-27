@@ -66,6 +66,74 @@ async function until(fn, label, ms = 3000) {
   assert.strictEqual(a.state.game.gains[a.pid], 2);
   assert.strictEqual(a.state.players.find((p) => p.id === a.pid).score, 2);
 
+  const start = async (type) => {
+    await a.emit('game:start', type);
+    await until(() => [a, b, c].every((p) => p.state.gameType === type && p.state.game), `${type} started`);
+  };
+  const score = (p) => a.state.players.find((x) => x.id === p.pid).score;
+
+  // --- Trivia
+  await start('trivia');
+  assert.strictEqual(a.state.game.options.length, 4);
+  assert.strictEqual(a.state.game.correct, null, 'answer hidden while asking');
+  [a, b, c].forEach((p, i) => p.act({ type: 'answer', choice: i }));
+  await until(() => a.state.game.phase === 'reveal', 'trivia reveal');
+  const right = [a, b, c][a.state.game.correct];
+  if (right) assert.ok(score(right) >= 500, 'correct answer scores');
+
+  // --- Most Likely To
+  await start('mostlikely');
+  a.act({ type: 'vote', target: c.pid }); b.act({ type: 'vote', target: c.pid }); c.act({ type: 'vote', target: a.pid });
+  await until(() => a.state.game.phase === 'result', 'mostlikely result');
+  assert.deepStrictEqual(a.state.game.winners, [c.pid]);
+  assert.strictEqual(score(a), 1); assert.strictEqual(score(c), 0);
+
+  // --- Typing Race
+  await start('typing');
+  await until(() => a.state.game.phase === 'race', 'typing race begins', 6000);
+  const text = a.state.game.text;
+  b.act({ type: 'progress', n: 5 });
+  await until(() => a.state.game.progress[b.pid] === 5, 'typing progress');
+  a.act({ type: 'finish', text: text + 'x' }); // wrong text is ignored
+  await wait(100);
+  assert.strictEqual(a.state.game.finished.length, 0);
+  await wait(4000); // keep the WPM humanly plausible
+  b.act({ type: 'finish', text });
+  await until(() => a.state.game.finished.length === 1, 'typing finish');
+  assert.strictEqual(a.state.game.finished[0].id, b.pid);
+  assert.strictEqual(score(b), 100);
+
+  // --- Reflex
+  await start('reflex');
+  a.act({ type: 'click' }); // too early
+  await until(() => a.state.game.clicks[a.pid]?.early, 'early click recorded');
+  await until(() => a.state.game.phase === 'go', 'reflex go', 7000);
+  await wait(250);
+  const goId = a.state.game.goId;
+  b.act({ type: 'click', ms: 180, goId }); c.act({ type: 'click', ms: 230, goId });
+  await until(() => a.state.game.phase === 'result', 'reflex result');
+  assert.strictEqual(score(b), 5); assert.strictEqual(score(c), 3); assert.strictEqual(score(a), 0);
+
+  // --- Dots & Boxes
+  await start('dots');
+  const cur = () => byPid(a.state.game.seats[a.state.game.turn]);
+  for (const id of ['h0-0', 'v0-0', 'h1-0']) { const p = cur(); p.act({ type: 'line', id }); await until(() => a.state.game.lines[id], id); }
+  const closer = cur();
+  closer.act({ type: 'line', id: 'v0-1' });
+  await until(() => a.state.game.boxes[0] === closer.pid, 'box claimed');
+  assert.strictEqual(cur(), closer, 'closing a box gives another turn');
+  assert.strictEqual(score(closer), 1);
+
+  // --- Memory Match
+  await start('memory');
+  const m = a.state.game;
+  assert.ok(m.cards.every((x) => x === null), 'cards start face down');
+  const first = byPid(m.seats[m.turn]);
+  first.act({ type: 'flip', index: 0 });
+  await until(() => a.state.game.cards[0] !== null, 'card flipped');
+  first.act({ type: 'flip', index: 1 });
+  await until(() => a.state.game.flipped.length === 0 && (a.state.game.matched[0] || a.state.game.seats[a.state.game.turn] !== first.pid), 'pair resolved', 3000);
+
   // --- Imposter
   await a.emit('game:start', 'imposter');
   await until(() => [a, b, c].every((p) => p.state.gameType === 'imposter' && p.state.game?.phase === 'clue'), 'imposter clue');

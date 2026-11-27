@@ -8,8 +8,14 @@ Real-time party games you play in the browser with friends. Create a room, share
 |---|---|---|
 | ✏️ **Scribble** | 2–12 | One player draws a word, everyone else races to guess it in chat. Faster guesses score more; letter hints appear over time. 3 rounds. |
 | 🕵️ **Imposter** | 3–12 | Everyone gets the secret word except the imposter, who only knows the category. Two rounds of one-word clues, then vote. If caught, the imposter can still win by guessing the word. |
+| 🧠 **Trivia Quiz** | 1–12 | 10 multiple-choice questions, everyone answers at once. Correct = 500 pts + up to 500 for speed. |
+| 👉 **Most Likely To** | 3–12 | "Who's most likely to…?" Vote for a friend; score a point when you vote with the majority. 8 rounds. |
+| ⌨️ **Typing Race** | 1–12 | Race to type a sentence exactly, with live progress bars and WPM. 3 rounds. Pasting is blocked. |
+| ⚡ **Reflex** | 1–12 | Wait for green, then click or press Space. Fastest reactions score; click early and you sit the round out. 5 rounds. |
 | ❌ **Tic-Tac-Toe** | 2+ | Classic 1v1. With more players it's "winner stays on": the loser rotates to the back of the queue. |
 | 🔴 **Connect Four** | 2+ | Drop discs, connect four. Same winner-stays-on rotation. |
+| 🟦 **Dots & Boxes** | 2–4 | Take turns drawing lines; close a box to claim it and go again. |
+| 🃏 **Memory Match** | 2–8 | Take turns flipping two cards; find a pair to score and flip again. |
 | ✊ **RPS Showdown** | 2–12 | Everyone throws rock/paper/scissors at once and scores a point for each player they beat. 5 rounds. |
 
 Also included: room chat, a live scoreboard, host controls, and reconnects. If you refresh the page you keep your seat and score.
@@ -59,7 +65,9 @@ server/
   index.js          Express + Socket.IO bootstrap (server mode)
   rooms.js          rooms, players, host, chat, reconnects
   games/            one module per game (server-authoritative rules & timers)
-    scribble.js imposter.js duel.js tictactoe.js connect4.js rps.js words.js
+    scribble.js imposter.js trivia.js mostlikely.js typing.js reflex.js
+    tictactoe.js connect4.js dots.js memory.js rps.js
+    duel.js turns.js util.js words.js content.js   (shared helpers + word/question lists)
 client-net/index.js  peer-to-peer mode: runs server/rooms.js in the host's browser over WebRTC
 public/
   index.html style.css
@@ -72,6 +80,7 @@ test/smoke.js
 ### Adding a game
 
 1. Create `server/games/<name>.js` exporting `{ title, minPlayers, create(room), start?, action(room, g, pid, data), view(room, g, pid), join?, leave?, chat? }` and register it in `server/games/index.js`.
-2. Create `public/js/games/<name>.js` calling `App.registerGame('<name>', { mount(el, app), update(gameView) })`, add its `<script>` tag to `index.html`, and add it to the `GAMES` list in `public/js/app.js`.
+2. Run `npm run build` so the peer-to-peer bundle includes it.
+3. Create `public/js/games/<name>.js` calling `App.registerGame('<name>', { mount(el, app), update(gameView) })`, add its `<script>` tag to `index.html`, and add it to the `GAMES` list in `public/js/app.js`.
 
 `view()` returns per-player state, so secret info (the Scribble word, the Imposter's identity) never reaches clients that shouldn't see it.

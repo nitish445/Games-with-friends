@@ -61,7 +61,7 @@ class Room {
       code: this.code,
       hostId: this.hostId,
       me: pid,
-      players: this.players.map(({ id, name, color, score, connected }) => ({ id, name, color, score, connected })),
+      players: this.players.map(({ id, name, color, score, connected, media }) => ({ id, name, color, score, connected, media: connected ? media || null : null })),
       gameType: this.gameType,
       opts: this.opts,
       session: [...this.session.entries()]
@@ -240,6 +240,20 @@ class RoomManager {
       reply(cb, error ? { error } : { ok: true });
     });
 
+    // Voice/video call status. The audio/video itself flows directly between browsers (WebRTC);
+    // the room only shares who is in the call, their call peer id, and mic/camera state.
+    socket.on('media', (m = {}) => {
+      const { room, pid } = socket.data;
+      const p = room?.player(pid);
+      if (!p || typeof m !== 'object') return;
+      const inCall = m.inCall === true && typeof m.peerId === 'string' && /^[a-zA-Z0-9-]{6,64}$/.test(m.peerId);
+      const was = !!p.media?.inCall;
+      p.media = inCall ? { inCall: true, peerId: m.peerId, mic: m.mic !== false, cam: m.cam === true } : null;
+      if (inCall && !was) room.system(`📞 ${p.name} joined the call`);
+      if (!inCall && was) room.system(`📞 ${p.name} left the call`);
+      room.broadcast();
+    });
+
     // Emoji reactions float across everyone's screen.
     const REACTIONS = ['😂', '🔥', '😱', '👏', '❤️', '💀', '🤯', '🎉'];
     let lastReact = 0;
@@ -281,6 +295,7 @@ class RoomManager {
     if (explicit) return room.removePlayer(pid);
     p.connected = false;
     p.socketId = null;
+    p.media = null;
     room.pickNewHost();
     room.broadcast();
     p.removeTimer = setTimeout(() => {

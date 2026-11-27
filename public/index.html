@@ -47,9 +47,20 @@
         <span>Room</span> <strong id="roomCode">----</strong>
         <button id="copyLink" class="btn small"><span class="long-label">Copy invite link</span><span class="short-label">🔗<span class="inv-word"> Invite</span></span></button>
       </div>
+      <div class="call-wrap">
+        <button id="callBtn" class="btn small icon-btn call-btn" aria-label="Voice or video call">📞</button>
+        <div id="callMenu" class="call-menu hidden">
+          <button data-c="voice">🎤 Join with voice</button>
+          <button data-c="video">📹 Join with video</button>
+        </div>
+      </div>
       <button id="muteBtn" class="btn small ghost icon-btn" aria-label="Sound on or off">🔊</button>
       <button id="leaveBtn" class="btn small ghost">Leave</button>
     </header>
+    <div id="callBar" class="call-bar hidden" aria-label="Call">
+      <div id="callTiles" class="call-tiles"></div>
+      <div id="callCtrls" class="call-ctrls"></div>
+    </div>
     <div id="playerStrip" class="player-strip" aria-label="Players"></div>
     <div class="layout">
       <aside class="players panel">
@@ -85,6 +96,7 @@
   <script src="js/p2p.bundle.js"></script>
   <script src="js/sfx.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/call.js"></script>
   <script src="js/games/scribble.js"></script>
   <script src="js/games/imposter.js"></script>
   <script src="js/games/duel.js"></script>

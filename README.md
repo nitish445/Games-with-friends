@@ -37,6 +37,8 @@ Real-time party games you play in the browser with friends. Create a room, share
 
 ### Extras
 
+- **📞 Voice & video calls**: tap 📞 in the top bar and join with 🎤 voice or 📹 video, so you can play and chat face to face without a separate app. You get mute, camera on/off, shrink videos and hang up, and a green ring shows who's talking. In Dumb Charades the actor's camera shows big in the middle of the game. Audio and video go directly between browsers (WebRTC, with PeerJS's free relay servers for strict networks); the game server only shares who's in the call. Works best for up to about 6 people on video, more on voice.
+
 - **⚙️ Game settings**: the host picks rounds, timers, categories and language before starting.
 - **✏️ Your own words**: add inside jokes to Scribble and Charades, and your own truths and dares to Truth or Dare (optionally *only* yours).
 - **👥 Teams**: Dumb Charades and Trivia can be played 🔴 Red vs 🔵 Blue.
@@ -107,6 +109,7 @@ server/
     ludo.js tambola.js bluff.js fake.js antakshari.js battleship.js wordchain.js
     duel.js turns.js util.js words.js content.js fun-content.js fake-content.js hinglish.js   (helpers + content)
 client-net/index.js  peer-to-peer mode: runs server/rooms.js in the host's browser over WebRTC
+public/js/call.js    voice & video calls (WebRTC mesh)
 public/
   index.html style.css
   js/p2p.bundle.js  built from client-net/ (committed, and rebuilt by Vercel)

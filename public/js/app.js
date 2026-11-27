@@ -336,6 +336,8 @@
       });
 
       this.setupMobile();
+      Call.init(this);
+      window.addEventListener('gwf-call', () => { if (this.state?.game && this.current) this.current.ui.update(this.state.game, this.state); });
       setInterval(() => this.tickTimers(), 250);
     },
 
@@ -408,7 +410,11 @@
         const code = store.get('gwf-room', null);
         const name = store.get('gwf-name', null);
         if (s === this.socket && this.state && code && name) {
-          s.emit('room:join', { code, name, pid: this.pid }, (res) => (res?.error ? this.leaveToHome(res.error) : this.toast('Reconnected!')));
+          s.emit('room:join', { code, name, pid: this.pid }, (res) => {
+            if (res?.error) return this.leaveToHome(res.error);
+            this.toast('Reconnected!');
+            Call.announce(); // the room forgets call state on disconnect
+          });
         }
       });
       s.on('host-lost', () => {
@@ -428,6 +434,7 @@
     system(text) { this.addChat({ system: true, kind: 'warn', text }); },
 
     leaveToHome(err) {
+      Call.leave();
       this.unmountGame();
       this.state = null;
       store.set('gwf-room', '');
@@ -473,6 +480,7 @@
 
     render(st) {
       this.state = st;
+      Call.onState();
       $('#roomCode').textContent = st.code;
       const title = GAMES.find((g) => g.type === st.gameType)?.title;
       $('#stageBar').classList.toggle('hidden', !st.gameType);
@@ -524,6 +532,8 @@
       this.wasOver = over;
     },
 
+    callIcon(p) { return p.media?.inCall ? (p.media.cam ? '📹' : p.media.mic ? '🎤' : '🔇') : ''; },
+
     renderPlayers() {
       const st = this.state;
       const hl = this.current?.ui.highlight?.(st.game) || [];
@@ -531,7 +541,7 @@
       $('#playerList').innerHTML = [...st.players]
         .sort((a, b) => (st.gameType ? b.score - a.score : 0))
         .map((p) => {
-          const tags = [p.id === st.hostId ? '👑 host' : '', p.id === this.pid ? 'you' : '', !p.connected ? 'reconnecting…' : '', this.current?.ui.tag?.(st.game, p.id) || '']
+          const tags = [p.id === st.hostId ? '👑 host' : '', p.id === this.pid ? 'you' : '', !p.connected ? 'reconnecting…' : '', this.callIcon(p), this.current?.ui.tag?.(st.game, p.id) || '']
             .filter(Boolean).join(' · ');
           return `<li class="${p.id === this.pid ? 'me' : ''} ${p.connected ? '' : 'off'} ${hl.includes(p.id) ? 'hl' : ''}">
             ${this.avatar(p)}<span class="pname">${esc(p.name)}<small>${tags || '&nbsp;'}</small></span>
@@ -543,7 +553,7 @@
           .map((p) => {
             const tag = this.current?.ui.tag?.(st.game, p.id) || (p.id === st.hostId ? '👑 host' : '');
             return `<div class="chip ${p.id === this.pid ? 'me' : ''} ${p.connected ? '' : 'off'} ${hl.includes(p.id) ? 'hl' : ''}" title="${esc(tag)}">
-              ${this.avatar(p, 24)}<span class="cname">${esc(p.name)}${p.id === st.hostId ? ' 👑' : ''}</span>${st.gameType ? `<span class="cscore">${p.score}</span>` : ''}</div>`;
+              ${this.avatar(p, 24)}<span class="cname">${esc(p.name)}${p.id === st.hostId ? ' 👑' : ''}${p.media?.inCall ? ` ${this.callIcon(p)}` : ''}</span>${st.gameType ? `<span class="cscore">${p.score}</span>` : ''}</div>`;
           }).join('');
     },
 

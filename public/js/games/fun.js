@@ -3,6 +3,24 @@
   // ---------- Dumb Charades ----------
   (() => {
     let app, el;
+    // One persistent <video> for the actor's camera, moved into each re-render (so it never flickers).
+    const camEl = document.createElement('video');
+    camEl.className = 'ch-cam';
+    camEl.autoplay = true;
+    camEl.playsInline = true;
+    camEl.muted = true; // their voice already plays through the call
+    function placeCam(g) {
+      const slot = el.querySelector('[data-cam]');
+      if (!slot) return;
+      const s = Call.streamOf(g.actor);
+      if (s && Call.camOf(g.actor)) {
+        if (camEl.srcObject !== s) camEl.srcObject = s;
+        camEl.classList.toggle('mirror', g.actor === app.pid);
+        camEl.classList.toggle('self', g.actor === app.pid); // the actor only needs a small preview of themselves
+        slot.appendChild(camEl);
+        camEl.play().catch(() => {});
+      }
+    }
     App.registerGame('charades', {
       mount(c, a) { app = a; el = c; },
       highlight: (g) => (g?.actor ? [g.actor] : []),
@@ -50,13 +68,23 @@
           } else {
             controls = `<p class="muted">${actor} is acting 🎭 Watch, then type your guesses in the chat.</p>`;
           }
-          body = `${titleBox}${hintSign}${history}${controls}`;
+          // The actor on camera, big, while they act.
+          let cam = '';
+          if (g.phase === 'act') {
+            if (Call.camOf(g.actor)) cam = '<div class="ch-cam-slot" data-cam></div>';
+            else if (isActor) cam = `<button class="btn primary ch-cam-btn" data-cam-on>📹 ${Call.inCall ? 'Turn on your camera' : 'Join with video'} so everyone can watch you act</button>`;
+            else if (!Call.inCall) cam = '<p class="muted ch-cam-tip">📞 Tip: join the call (top bar) to watch the actor live!</p>';
+          }
+          // The actor needs the hint signs first; guessers want the actor's video first.
+          body = isActor ? `${titleBox}${hintSign}${controls}${cam}${history}` : `${cam}${hintSign}${titleBox}${history}${controls}`;
         }
         el.innerHTML = `<div class="charades">${app.teamBar(g.teams, g.teamScores)}
           <p class="status">Round ${g.round}/${g.rounds} · ${actor}${isActor ? ' (you)' : ''} ${g.phase === 'over' ? '' : app.timer(g.endsAt)}</p>${body}</div>`;
         el.querySelectorAll('[data-choose]').forEach((b) => (b.onclick = () => app.action({ type: 'choose', index: Number(b.dataset.choose) })));
         el.querySelectorAll('[data-hint]').forEach((b) => (b.onclick = () => app.action({ type: 'hint', kind: b.dataset.hint, n: Number(b.dataset.n) || undefined })));
         el.querySelector('[data-skip]')?.addEventListener('click', () => confirm('Give up on this one?') && app.action({ type: 'skip' }));
+        el.querySelector('[data-cam-on]')?.addEventListener('click', () => Call.enableCam());
+        placeCam(g);
       },
     });
   })();

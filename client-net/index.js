@@ -244,4 +244,5 @@ async function joinHost(code) {
   return client;
 }
 
-window.Net = { startHost, joinHost };
+// Peer + options are also used by the voice/video call module (in both server and peer-to-peer modes).
+window.Net = { startHost, joinHost, Peer, peerOptions };

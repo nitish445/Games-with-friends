@@ -211,7 +211,8 @@ async function until(fn, label, ms = 3000) {
   const four = [a, b, c, d];
   const byPid4 = (pid) => four.find((x) => x.pid === pid);
   await a.emit('game:start', { type: 'mafia', opts: { storyteller: false } });
-  await until(() => four.every((p) => p.state.gameType === 'mafia' && p.state.game?.phase === 'night'), 'night 1');
+  await until(() => four.every((p) => p.state.gameType === 'mafia' && p.state.game?.phase === 'intro'), 'role reveal');
+  await until(() => four.every((p) => p.state.game?.phase === 'night'), 'night 1', 10000);
   const roleOf = (p) => p.state.game.me.role;
   const mafiaP = four.find((p) => roleOf(p) === 'mafia');
   const doctorP = four.find((p) => roleOf(p) === 'doctor');
@@ -224,9 +225,25 @@ async function until(fn, label, ms = 3000) {
   assert.strictEqual(a.state.game.alive[victim.pid], false, 'victim eliminated');
   await until(() => a.state.game.phase === 'day', 'day', 9000);
   four.filter((p) => a.state.game.alive[p.pid] && p !== mafiaP).forEach((p) => p.act({ type: 'vote', target: mafiaP.pid }));
+  await until(() => a.state.game.votes?.[doctorP.pid] === mafiaP.pid, 'votes visible to everyone');
+  assert.strictEqual(b.state.game.votes[doctorP.pid], mafiaP.pid, 'everyone sees who voted for whom');
   mafiaP.act({ type: 'vote', target: doctorP.pid });
+  await until(() => a.state.game.phase === 'defense', 'trial: last words');
+  assert.strictEqual(a.state.game.accused, mafiaP.pid);
+  mafiaP.act({ type: 'defend', text: 'I was at the temple all night!' });
+  await until(() => a.state.game.phase === 'judgement', 'trial: judgement');
+  assert.strictEqual(a.state.game.trial.defense, 'I was at the temple all night!');
+  const judges = four.filter((p) => a.state.game.alive[p.pid] && p !== mafiaP);
+  judges[0].act({ type: 'judge', choice: 'guilty' });
+  await until(() => a.state.game.trial.voted.length === 1, 'verdict vote counted');
+  assert.strictEqual(a.state.game.trial.guilty, null, 'guilty/innocent votes hidden until the verdict');
+  judges.slice(1).forEach((p) => p.act({ type: 'judge', choice: 'guilty' }));
   await until(() => a.state.game.phase === 'over', 'mafia over');
   assert.strictEqual(a.state.game.winner, 'village');
+  const rec = a.state.game.history;
+  assert.ok(rec.some((h) => h.kind === 'votes' && h.votes[doctorP.pid] === mafiaP.pid), 'town records keep the day votes');
+  const tr = rec.find((h) => h.kind === 'trial');
+  assert.ok(tr && tr.executed && tr.guilty.length === judges.length, 'town records show who voted guilty');
   a.s.emit('game:stop'); // no acknowledgement for this event
   d.s.emit('room:leave');
   await until(() => a.state.players.length === 3, 'dee left');
@@ -235,7 +252,7 @@ async function until(fn, label, ms = 3000) {
   const noBots = await a.emit('game:start', { type: 'mafia', opts: {} });
   assert.match(noBots.error || '', /needs 4 players/, 'Mafia with 3 people asks for bots');
   await a.emit('game:start', { type: 'mafia', opts: { bots: 1, storyteller: true, sheriff: true, dayTime: 60 } });
-  await until(() => [a, b, c].every((p) => p.state.gameType === 'mafia' && p.state.game?.phase === 'night'), 'bot night');
+  await until(() => [a, b, c].every((p) => p.state.gameType === 'mafia' && p.state.game?.phase === 'night'), 'bot night', 10000);
   const mg = a.state.game;
   assert.strictEqual(mg.order.length, 4, '3 humans + 1 bot');
   const botId = Object.keys(mg.bots)[0];

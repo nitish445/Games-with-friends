@@ -969,3 +969,46 @@ body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 .mf-story-card.told p { font-style: italic; font-size: 19px; }
 .mafia textarea { width: 100%; background: var(--bg2); border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px; color: var(--text); font: inherit; resize: vertical; }
 .mafia textarea:focus { outline: none; border-color: var(--accent); }
+
+/* Mafia: votes, trial, records, notes, reveal */
+.mf-cell { position: relative; display: grid; }
+.mf-voters { display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; align-items: center; margin-top: 2px; }
+.mf-voters b { font-size: 12px; color: var(--accent); margin-left: 3px; }
+.mf-voter { display: inline-flex; align-items: center; font-size: 10px; }
+.mf-voter .avatar { width: 20px !important; height: 20px !important; font-size: 10px; border: 1px solid #0006; }
+.mf-myvote { color: var(--muted); }
+.mf-note {
+  position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line);
+  background: var(--panel); color: var(--muted); font-size: 13px; padding: 0; cursor: pointer; z-index: 2;
+}
+.mf-abst { text-align: center; margin: 0; font-size: 13px; }
+.mf-votelist { background: var(--bg2); border-radius: 12px; padding: 10px; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
+.mf-votelist b { width: 100%; }
+.mf-dock { display: grid; justify-items: center; gap: 4px; text-align: center; background: linear-gradient(135deg, #3b1d2e, #5c1d2b); border: 2px solid #a61e4d; border-radius: 18px; padding: 16px; }
+.mf-dock .avatar { box-shadow: 0 0 0 4px #ff8787, 0 0 30px #e03131; }
+.mf-dock b { font-size: 22px; }
+.mf-plea { font-size: 18px; font-style: italic; margin: 6px 0 0; }
+.nh-btn.guilty { background: linear-gradient(135deg, #c92a2a, #e8590c); }
+.mf-verdict { background: var(--bg2); border-radius: 14px; padding: 10px 14px; text-align: center; display: grid; gap: 6px; }
+.mf-verdict > b { font-size: 20px; }
+.mf-verdict div { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: center; font-size: 13px; }
+.mf-records { background: var(--bg2); border-radius: 14px; padding: 8px 12px; }
+.mf-records summary { cursor: pointer; font-weight: 800; }
+.mf-records .mr { border-top: 1px solid var(--line); padding: 8px 0; font-size: 13px; display: grid; gap: 4px; }
+.mf-records .mr.night { color: var(--muted); }
+.mr-votes { display: flex; flex-wrap: wrap; gap: 3px 12px; }
+.mr-votes span { background: var(--panel); border-radius: 999px; padding: 1px 8px; }
+.mf-flip { perspective: 900px; width: min(280px, 80%); aspect-ratio: 3 / 4; margin: 4px auto; }
+.mf-flip-in { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; animation: flipcard 1.6s .4s cubic-bezier(.3, 1.3, .5, 1) forwards; }
+.mf-face { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 18px; display: grid; place-items: center; align-content: center; gap: 6px; padding: 14px; text-align: center; box-shadow: var(--shadow); }
+.mf-face.back { background: repeating-linear-gradient(45deg, #2b2466 0 10px, #3b2f86 10px 20px); font-size: 80px; border: 3px solid #7950f2; }
+.mf-face.front { transform: rotateY(180deg); }
+.mf-face.front.village { background: linear-gradient(135deg, #1864ab, #364fc7); }
+.mf-face.front.mafia { background: linear-gradient(135deg, #a61e4d, #5f0f2c); }
+.mf-face.front.jester { background: linear-gradient(135deg, #862e9c, #e64980); }
+.mf-face .big { font-size: 70px; }
+.mf-face b { font-size: 28px; }
+.mf-face p { margin: 0; font-size: 13px; }
+@keyframes flipcard { to { transform: rotateY(180deg); } }
+.mf-role.jester { background: linear-gradient(135deg, #862e9c, #e64980); }
+.mf-banner.jester { color: #f783ac; font-size: 28px; }

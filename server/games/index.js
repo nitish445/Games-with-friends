@@ -1,4 +1,12 @@
+const quick = require('./quickgames');
+
 module.exports = {
+  checkers: require('./checkers'),
+  reversi: require('./reversi'),
+  highlow: quick.highLow,
+  math: quick.mathSprint,
+  colourtrap: quick.colourTrap,
+  oddemoji: quick.oddEmoji,
   npat: require('./npat'),
   teenpatti: require('./teenpatti'),
   chess: require('./chess'),

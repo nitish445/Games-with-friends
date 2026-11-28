@@ -59,6 +59,8 @@
     { cat: 'board', type: 'teenpatti', emoji: '🂡', title: 'Teen Patti', min: 2, desc: 'The 3-card favourite with pretend chips: blind or seen, chaal, raise, show or pack!',
       settings: [S.rounds([5, 10, 20], 10, 'Hands')] },
     { cat: 'board', type: 'chess', emoji: '♟️', title: 'Chess', min: 2, desc: 'Full rules: castling, en passant, promotion, checkmate. Winner stays on for the next challenger.' },
+    { cat: 'board', type: 'checkers', emoji: '🔴', title: 'Checkers', min: 2, desc: 'Classic draughts: diagonal moves, compulsory jumps, multi-jumps and kings. Winner stays on.' },
+    { cat: 'board', type: 'reversi', emoji: '⚫', title: 'Reversi', min: 2, desc: 'Sandwich your opponent’s discs to flip them. Most discs when the board fills up wins.' },
     { cat: 'board', type: 'ludo', emoji: '🎲', title: 'Ludo', min: 2, desc: 'The classic! Roll a 6 to come out, capture opponents, race all 4 tokens home.' },
     { cat: 'board', type: 'tambola', emoji: '🎟️', title: 'Tambola', min: 1, desc: 'Housie! Mark called numbers on your ticket and claim Early Five, Lines and Full House.',
       settings: [{ key: 'speed', label: 'Seconds between numbers', type: 'choice', values: [4, 6, 9], unit: 's', def: 6 }, { key: 'autoMark', label: 'Auto-mark my ticket', type: 'bool' }] },
@@ -67,9 +69,14 @@
     { cat: 'board', type: 'battleship', emoji: '🚢', title: 'Battleship', min: 2, desc: 'Hide your fleet, then take turns firing at your opponent’s grid. Sink them all!' },
     { cat: 'board', type: 'snakes', emoji: '🐍', title: 'Snakes & Ladders', min: 2, desc: 'Roll the dice, climb ladders, dodge snakes. First to 100 wins.' },
     { cat: 'board', type: 'tictactoe', emoji: '❌', title: 'Tic-Tac-Toe', min: 2, desc: 'Classic 1v1. With more players, winner stays on.' },
-    { cat: 'board', type: 'connect4', emoji: '🔴', title: 'Connect Four', min: 2, desc: 'Drop discs, connect four in a row. Winner stays on.' },
+    { cat: 'board', type: 'connect4', emoji: '🟡', title: 'Connect Four', min: 2, desc: 'Drop discs, connect four in a row. Winner stays on.' },
     { cat: 'board', type: 'dots', emoji: '🟦', title: 'Dots & Boxes', min: 2, desc: '2–4 players draw lines. Close a box to score and go again.' },
     { cat: 'board', type: 'memory', emoji: '🃏', title: 'Memory Match', min: 2, desc: 'Take turns flipping cards. Find a pair to score and flip again.' },
+    { cat: 'quick', type: 'colourtrap', emoji: '🎨', title: 'Colour Trap', min: 1, desc: 'The word says RED but it’s painted blue. Tap the INK colour, fast! Harder than it looks.',
+      settings: [S.rounds([15, 20, 30], 20)] },
+    { cat: 'quick', type: 'oddemoji', emoji: '🔍', title: 'Spot the Odd Emoji', min: 1, desc: 'One emoji in the grid is different. First to spot it wins the round!', settings: [S.rounds([10, 15, 20], 10)] },
+    { cat: 'quick', type: 'math', emoji: '🧮', title: 'Math Sprint', min: 1, desc: 'Quick sums that get harder. Fastest correct answer scores the most.', settings: [S.rounds([10, 15, 20], 10)] },
+    { cat: 'quick', type: 'highlow', emoji: '⬆️', title: 'Higher or Lower', min: 1, desc: 'Which is taller, faster, bigger or heavier? Mountains, animals, planets, countries…', settings: [S.rounds([10, 15, 20], 10)] },
     { cat: 'quick', type: 'hangman', emoji: '🪢', title: 'Hangman', min: 1, desc: 'Take turns picking letters. Six lives for the group; solve it on your turn for a bonus!',
       settings: [S.rounds([3, 5, 8], 5, 'Words')] },
     { cat: 'quick', type: 'trivia', emoji: '🧠', title: 'Trivia Quiz', min: 1, desc: 'Everyone answers at once. Faster correct answers score more.',
@@ -610,15 +617,34 @@
           <div class="srow"><span class="rank">${['🥇', '🥈', '🥉'][i] || i + 1}</span>${this.avatar(p, 24)}<span class="pname">${esc(p.name)}</span>
           <span class="muted">${p.wins} win${p.wins === 1 ? '' : 's'} · ${p.games} game${p.games === 1 ? '' : 's'}</span><span class="pscore">${p.pts}</span></div>`).join('')}
           <p class="muted small">Each game: 🥇 3 pts, 🥈 2, 🥉 1</p></div>` : ''}
-        ${Object.entries(CATS).map(([cat, label]) => `<h4 class="cat-head">${label}</h4><div class="game-grid">${GAMES.filter((g) => g.cat === cat).map((g) => `
+        <div class="lobby-tools">
+          <input data-search type="search" placeholder="🔍 Search ${GAMES.length} games…" value="${esc(this.lobbyQ || '')}" autocomplete="off" />
+          <div class="cat-chips">${[['all', 'All'], ...Object.entries(CATS)].map(([k, l]) => `<button data-catf="${k}" class="${(this.lobbyCat || 'all') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+        </div>
+        ${(() => {
+          const q = (this.lobbyQ || '').trim().toLowerCase();
+          const match = (g) => (!q || `${g.title} ${g.desc}`.toLowerCase().includes(q)) && ((this.lobbyCat || 'all') === 'all' || g.cat === this.lobbyCat);
+          return GAMES.some(match) ? '' : '<p class="muted" style="text-align:center">No games match. Try another word!</p>';
+        })()}
+        ${Object.entries(CATS).filter(([cat]) => (this.lobbyCat || 'all') === 'all' || cat === this.lobbyCat).map(([cat, label]) => {
+          const q = (this.lobbyQ || '').trim().toLowerCase();
+          const list = GAMES.filter((g) => g.cat === cat && (!q || `${g.title} ${g.desc}`.toLowerCase().includes(q)));
+          return list.length ? `<h4 class="cat-head">${label} <span class="muted">${list.length}</span></h4><div class="game-grid">${list.map((g) => `
           <button class="game-card" data-type="${g.type}" ${!host || n < g.min ? 'disabled' : ''}>
             <span class="emoji">${g.emoji}</span><span class="gt">${g.title}</span>
             <span class="gd">${g.desc}</span>
             <span class="gp">${n < g.min ? `Needs ${g.min}+ players` : host ? `${this.touch ? 'Tap' : 'Click'} to ${g.settings ? 'set up' : 'start'} ▶` : `${g.min}+ players`}</span>
-          </button>`).join('')}</div>`).join('')}
+          </button>`).join('')}</div>` : '';
+        }).join('')}
         <p class="credit">Created and developed by <b>Nitish Kumar</b></p>
       </div>`;
       stage.querySelectorAll('.game-card').forEach((b) => (b.onclick = () => this.openSettings(b.dataset.type)));
+      // Search + category filter (kept across the lobby's re-renders).
+      const search = stage.querySelector('[data-search]');
+      if (this.lobbyFocus) { search.focus(); search.setSelectionRange(search.value.length, search.value.length); }
+      search.oninput = () => { this.lobbyQ = search.value; this.lobbyFocus = true; this.renderLobby(stage); };
+      search.onblur = () => { this.lobbyFocus = false; };
+      stage.querySelectorAll('[data-catf]').forEach((b) => (b.onclick = () => { this.lobbyCat = b.dataset.catf; this.renderLobby(stage); }));
     },
   };
 

@@ -1,6 +1,6 @@
 # 🎲 Games with Friends
 
-Real-time party games you play in the browser with friends. Create a room, share the link (or the 4-letter code), and play together. No accounts needed.
+Real-time party games you play in the browser with friends. Create a room, share the link (or the 4-letter code), and play together. No accounts needed. The lobby has a **search box and category filters** to find a game fast.
 
 ## Games
 
@@ -32,17 +32,19 @@ Real-time party games you play in the browser with friends. Create a room, share
 |---|---|---|
 | 🂡 **Teen Patti** | 2–6 | The 3-card favourite with **pretend chips**: blind or seen, chaal, raise, show or pack. Trail › Pure sequence › Sequence › Colour › Pair › High card. |
 | ♟️ **Chess** | 2 (+ watchers) | Full rules (castling, en passant, promotion, checkmate, stalemate, 50-move rule), tap-to-move with legal-move dots, and winner stays on. |
+| 🔴 **Checkers** | 2 (+ watchers) | English draughts: diagonal moves, compulsory captures, multi-jumps and kings. Winner stays on. |
+| ⚫ **Reversi** | 2 (+ watchers) | Sandwich discs to flip them; a player with no move passes. Most discs at the end wins. |
 | 🎲 **Ludo** | 2–4 | The classic: roll a 6 to come out, capture opponents (except on ★ safe squares), race all 4 tokens home. A 6, a capture or reaching home earns another roll. |
 | 🎟️ **Tambola** | 1–12 | Housie! Everyone gets a real 3×9 ticket. Numbers are called with classic calls; mark them and claim Early Five, Top/Middle/Bottom Line and Full House. Wrong claims are a bogey (−25). |
 | 🂡 **Bluff** | 2–10 | Play 1–4 cards face-down claiming the current rank. Anyone can call “Bluff!”: a liar picks up the pile, and so does a wrong accuser. Empty your hand to win. |
 | 🚢 **Battleship** | 2 (+ spectators) | Shuffle your fleet, then fire at the enemy grid. A hit fires again. |
 | 🌈 **Color Clash** | 2–10 | The colour-matching card game: match colour or symbol, with Skip, Reverse, +2, Wild and Wild +4. Empty your hand first. |
 | 🐍 **Snakes & Ladders** | 2–6 | Roll the dice, climb ladders and slide down snakes, with animated pieces. A 6 rolls again; land exactly on 100 to win. |
-| ❌ **Tic-Tac-Toe** · 🔴 **Connect Four** | 2+ | 1v1, winner stays on. |
+| ❌ **Tic-Tac-Toe** · 🟡 **Connect Four** | 2+ | 1v1, winner stays on. |
 | 🟦 **Dots & Boxes** | 2–4 | Draw lines; close a box to claim it and go again. |
 | 🃏 **Memory Match** | 2–8 | Flip two cards; find a pair to score and flip again. |
 
-**⚡ Quick games**: 🪢 Hangman (take turns guessing letters, shared lives), 🧠 Trivia Quiz, ⌨️ Typing Race, ⚡ Reflex, ✊ RPS Showdown.
+**⚡ Quick games** (fastest correct answer scores most): 🎨 Colour Trap (tap the ink colour, not the word), 🔍 Spot the Odd Emoji, 🧮 Math Sprint, ⬆️ Higher or Lower (heights, speeds, sizes, weights), 🪢 Hangman (take turns guessing letters, shared lives), 🧠 Trivia Quiz, ⌨️ Typing Race, ⚡ Reflex, ✊ RPS Showdown.
 
 ### Extras
 

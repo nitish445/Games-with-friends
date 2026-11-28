@@ -621,6 +621,51 @@ async function until(fn, label, ms = 3000) {
   assert.strictEqual(a.state.game.gains[gs[0].pid], 4, 'bullseye = 4');
   assert.strictEqual(a.state.game.gains[psychic.pid], 2, 'psychic gets the average');
 
+  // --- Checkers: a legal move, then turn passes
+  await start('checkers');
+  { const [r, k] = a.state.game.seats.map(byPid);
+    assert.strictEqual(r.state.game.moves.length, 7, '7 opening moves');
+    assert.strictEqual(k.state.game.moves.length, 0, 'not black’s turn');
+    const m = r.state.game.moves[0];
+    r.act({ type: 'move', move: m });
+    await until(() => a.state.game.turn === 1, 'checkers turn passes');
+    assert.ok(k.state.game.moves.length > 0);
+    k.act({ type: 'resign' });
+    await until(() => a.state.game.result?.winner === r.pid, 'checkers resign'); }
+
+  // --- Reversi: a move flips a disc
+  await start('reversi');
+  { const p0 = byPid(a.state.game.seats[0]);
+    assert.strictEqual(p0.state.game.moves.length, 4, '4 opening moves');
+    p0.act({ type: 'move', move: p0.state.game.moves[0] });
+    await until(() => a.state.game.turn === 1, 'reversi turn passes');
+    assert.deepStrictEqual(a.state.game.counts, [4, 1], 'one disc flipped'); }
+
+  // --- Quick games: fastest correct answer scores most, wrong answers cost points
+  const quick = async (type, solve, wrong) => {
+    await start(type, { rounds: type === 'colourtrap' ? 15 : 10 });
+    await until(() => a.state.game.phase === 'ask', `${type} ask`);
+    assert.strictEqual(a.state.game.answer ?? null, null, 'answer hidden');
+    const before = [a, b, c].map(score);
+    a.act({ type: 'answer', value: solve(a.state.game.pub) });
+    await wait(40);
+    b.act({ type: 'answer', value: solve(b.state.game.pub) });
+    await wait(40);
+    c.act({ type: 'answer', value: wrong(c.state.game.pub) });
+    await until(() => a.state.game.phase === 'reveal', `${type} reveal`);
+    assert.ok(score(a) - before[0] > score(b) - before[1] && score(b) > before[1], `${type}: faster scores more`);
+    assert.ok(score(c) <= before[2], `${type}: wrong answer no gain`);
+  };
+  await quick('math', (p) => String(Function(`return ${p.text.replace('×', '*').replace('×', '*').replace('÷', '/').replace('−', '-')}`)()), () => '-99999');
+  await quick('colourtrap', (p) => p.options.find((o) => o.hex === p.ink).name, (p) => p.options.find((o) => o.hex !== p.ink).name);
+  const oddIdx = (p) => p.cells.findIndex((e) => p.cells.filter((x) => x === e).length === 1);
+  await quick('oddemoji', oddIdx, (p) => (oddIdx(p) + 1) % p.cells.length);
+  await start('highlow');
+  await until(() => a.state.game.phase === 'ask', 'highlow ask');
+  assert.ok(!a.state.game.pub.reveal, 'values hidden while asking');
+  [a, b, c].forEach((p) => p.act({ type: 'answer', value: 'a' }));
+  await until(() => a.state.game.phase === 'reveal' && a.state.game.pub.reveal, 'highlow reveal');
+
   // --- Imposter
   await a.emit('game:start', 'imposter');
   await until(() => [a, b, c].every((p) => p.state.gameType === 'imposter' && p.state.game?.phase === 'clue'), 'imposter clue');

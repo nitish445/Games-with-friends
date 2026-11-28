@@ -54,7 +54,7 @@ Real-time party games you play in the browser with friends. Create a room, share
 | 🟦 **Dots & Boxes** | 2–4 | Draw lines; close a box to claim it and go again. |
 | 🃏 **Memory Match** | 2–8 | Flip two cards; find a pair to score and flip again. |
 
-**⚡ Quick games** (fastest correct answer scores most): 🔢 Sudoku Race (same puzzle for all, easy/medium/hard, notes mode), 🎨 Colour Trap (tap the ink colour, not the word), 🔍 Spot the Odd Emoji, 🧮 Math Sprint, ⬆️ Higher or Lower (heights, speeds, sizes, weights), 🪢 Hangman (take turns guessing letters, shared lives), 🧠 Trivia Quiz, ⌨️ Typing Race, ⚡ Reflex, ✊ RPS Showdown.
+**⚡ Quick games**: 🤼 **Kabaddi Dash** (🔴 vs 🔵: raiders mash KABADDI! to keep their breath and tag defenders, then run home; defenders time a TACKLE while the raider is exposed). Plus quiz-style races where the fastest correct answer scores most: 🔢 Sudoku Race (same puzzle for all, easy/medium/hard, notes mode), 🎨 Colour Trap (tap the ink colour, not the word), 🔍 Spot the Odd Emoji, 🧮 Math Sprint, ⬆️ Higher or Lower (heights, speeds, sizes, weights), 🪢 Hangman (take turns guessing letters, shared lives), 🧠 Trivia Quiz, ⌨️ Typing Race, ⚡ Reflex, ✊ RPS Showdown.
 
 ### Extras
 

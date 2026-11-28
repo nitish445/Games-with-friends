@@ -9,6 +9,7 @@ module.exports = {
   telephone: b3.telephone,
   rummy: require('./rummy'),
   carrom: require('./carrom'),
+  kabaddi: require('./kabaddi'),
   sudoku: require('./sudoku'),
   mines: require('./mines'),
   ladder: require('./ladder'),

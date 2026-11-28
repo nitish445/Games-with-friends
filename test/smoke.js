@@ -876,6 +876,27 @@ async function until(fn, label, ms = 3000) {
     if (!coins.length || cg().shot.pocketed.includes('s')) assert.notStrictEqual(cg().seats[cg().turn], shooter.pid, 'turn passes');
     else assert.strictEqual(cg().seats[cg().turn], shooter.pid, 'pocketed = shoot again'); }
 
+  // --- Kabaddi Dash
+  await start('kabaddi', { rounds: 6 });
+  { const kg = () => a.state.game;
+    await until(() => kg().phase === 'raid', 'raid begins', 6000);
+    const raider = byPid(kg().raid.raider);
+    const defs = Object.keys(kg().teams).filter((id) => kg().teams[id] !== kg().raid.team);
+    raider.act({ type: 'chant' });
+    raider.act({ type: 'touch', id: defs[0] });
+    await until(() => kg().raid.touches.includes(defs[0]), 'touched a defender', 2000);
+    raider.act({ type: 'home' });
+    await until(() => kg().phase === 'result', 'raid result', 3000);
+    assert.strictEqual(kg().lastResult.how, 'home');
+    assert.strictEqual(kg().score[kg().lastResult.team], 1 + (kg().out.length === 0 && defs.length === 1 ? 2 : 0), 'one touch = one point (plus all-out bonus)');
+    // Next raid: nobody chants, so the raider runs out of breath.
+    await until(() => kg().phase === 'raid', 'second raid', 9000);
+    const before = kg().score.slice();
+    const defTeam = 1 - kg().raid.team;
+    await until(() => kg().phase === 'result', 'out of breath', 15000);
+    assert.strictEqual(kg().lastResult.how, 'breath');
+    assert.ok(kg().score[defTeam] > before[defTeam], 'defenders score when the raider runs out of breath'); }
+
   // --- Imposter
   await a.emit('game:start', 'imposter');
   await until(() => [a, b, c].every((p) => p.state.gameType === 'imposter' && p.state.game?.phase === 'clue'), 'imposter clue');

@@ -1450,3 +1450,29 @@ button.sc-line { cursor: pointer; }
 .cr-controls input { width: 100%; accent-color: var(--accent); height: 28px; }
 .cr-controls p { margin: 0; font-size: 12px; }
 .cr-note { margin: 0; text-align: center; font-size: 13px; }
+
+/* ---------- Kabaddi Dash ---------- */
+.kb-dash { max-width: 620px; margin: 0 auto; display: grid; gap: 10px; user-select: none; -webkit-user-select: none; }
+.kd-big { text-align: center; font-size: clamp(22px, 6vw, 32px); font-weight: 900; padding: 22px 10px; background: var(--bg2); border-radius: 18px; animation: sign-pop .35s; }
+.kd-help { text-align: center; }
+.kd-breath { position: relative; height: 22px; background: var(--bg2); border-radius: 999px; overflow: hidden; }
+.kd-breath b { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #51cf66, #94d82d); border-radius: 999px; width: 100%; }
+.kd-breath b.low { background: linear-gradient(90deg, #fa5252, #ff922b); }
+.kd-breath span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #111; }
+.kd-court { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; background: linear-gradient(#8c6239, #6f4a2a); border-radius: 16px; padding: 10px; }
+.kd-def { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; border-radius: 14px; border: 2px solid #0003; background: #f3e0c3; color: #333; font-weight: 800; cursor: pointer; }
+.kd-def small { font-size: 11px; min-height: 14px; }
+.kd-def:disabled { cursor: default; }
+.kd-def.out { opacity: .35; } .kd-def.touched { background: #ffe066; } .kd-def.reach { animation: shake .35s infinite; background: #ffa8a8; }
+.kd-raid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
+.kd-chant { border: 0; border-radius: 20px; padding: 26px 10px; font-size: clamp(22px, 6vw, 30px); font-weight: 900; color: #fff; background: linear-gradient(135deg, #f76707, #e03131); box-shadow: 0 6px 0 #a61e1e; cursor: pointer; touch-action: manipulation; }
+.kd-chant:active { transform: translateY(4px); box-shadow: 0 2px 0 #a61e1e; }
+.kd-def-ctl { display: grid; gap: 10px; }
+.kd-meter { position: relative; height: 34px; background: var(--bg2); border-radius: 10px; overflow: hidden; }
+.kd-meter i { position: absolute; top: 0; bottom: 0; background: rgba(81, 207, 102, .45); }
+.kd-meter b { position: absolute; top: 2px; bottom: 2px; width: 8px; margin-left: -4px; border-radius: 4px; background: #fff; }
+.kd-meter b.in { background: #51cf66; box-shadow: 0 0 10px #51cf66; }
+.kd-tackle { border: 0; border-radius: 20px; padding: 22px 10px; font-size: 26px; font-weight: 900; color: #fff; background: #495057; cursor: pointer; touch-action: manipulation; }
+.kd-tackle.hot { background: linear-gradient(135deg, #1c7ed6, #5f3dc4); box-shadow: 0 0 0 4px #ffd43b; animation: pulse-k .5s infinite alternate; }
+.kd-tackle:disabled { opacity: .5; }
+@keyframes pulse-k { to { transform: scale(1.03); } }

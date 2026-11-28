@@ -86,6 +86,8 @@
     { cat: 'board', type: 'connect4', emoji: '🟡', title: 'Connect Four', min: 2, desc: 'Drop discs, connect four in a row. Winner stays on.' },
     { cat: 'board', type: 'dots', emoji: '🟦', title: 'Dots & Boxes', min: 2, desc: '2–4 players draw lines. Close a box to score and go again.' },
     { cat: 'board', type: 'memory', emoji: '🃏', title: 'Memory Match', min: 2, desc: 'Take turns flipping cards. Find a pair to score and flip again.' },
+    { cat: 'quick', type: 'kabaddi', emoji: '🤼', title: 'Kabaddi Dash', min: 2, desc: '🔴 vs 🔵! Raiders mash KABADDI to keep breathing and tag defenders; defenders time the perfect TACKLE.',
+      settings: [S.rounds([6, 10, 14], 10, 'Raids')] },
     { cat: 'quick', type: 'sudoku', emoji: '🔢', title: 'Sudoku Race', min: 1, desc: 'Same puzzle for everyone. Race to solve it first; wrong numbers count as mistakes.',
       settings: [{ key: 'level', label: 'Difficulty', type: 'choice', values: ['easy', 'medium', 'hard'], labels: { easy: 'Easy · 10 min', medium: 'Medium · 15 min', hard: 'Hard · 20 min' }, def: 'easy' }] },
     { cat: 'quick', type: 'colourtrap', emoji: '🎨', title: 'Colour Trap', min: 1, desc: 'The word says RED but it’s painted blue. Tap the INK colour, fast! Harder than it looks.',

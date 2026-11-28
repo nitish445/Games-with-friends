@@ -17,6 +17,32 @@ const PING_MS = 3000;
 const DEAD_MS = 12000; // no message for this long = connection is gone
 const clone = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
 
+// PeerJS's JSON channel rejects messages over ~16 KB (and that error used to drop the player).
+// Big messages (drawings, long game states) are split into pieces and put back together on arrival.
+const PIECE = 4000; // chars; ≤ 12 KB even if every char takes 3 bytes
+const enc = new TextEncoder();
+function packets(msg) {
+  const s = JSON.stringify(msg);
+  if (s.length * 3 < 15000 || enc.encode(s).length < 15000) return [msg];
+  const id = Math.random().toString(36).slice(2, 10);
+  const n = Math.ceil(s.length / PIECE);
+  return Array.from({ length: n }, (_, i) => ({ t: 'c', id, i, n, d: s.slice(i * PIECE, (i + 1) * PIECE) }));
+}
+function assembler() {
+  const parts = new Map();
+  // Returns the whole message once every piece is in, otherwise null.
+  return (m) => {
+    if (m?.t !== 'c') return m;
+    if (typeof m.d !== 'string' || !(m.n > 0) || m.n > 2000) return null;
+    let p = parts.get(m.id);
+    if (!p) { p = []; parts.set(m.id, p); if (parts.size > 20) parts.delete(parts.keys().next().value); }
+    p[m.i] = m.d;
+    if (p.filter((x) => x !== undefined).length < m.n) return null;
+    parts.delete(m.id);
+    try { return JSON.parse(p.join('')); } catch { return null; }
+  };
+}
+
 // ICE servers help browsers find a path to each other through home routers and firewalls.
 // PeerJS's defaults (Google STUN + PeerJS's free TURN relay) plus Cloudflare STUN, plus any TURN relay
 // the site owner configured (window.GWF_CONFIG.turn, written at build time from env vars).
@@ -148,7 +174,7 @@ async function startHost() {
   const manager = new RoomManager(io, { customCode: true });
 
   const conns = new Map(); // conn -> { hs, lastSeen }
-  const send = (conn, msg) => { try { if (conn.open) conn.send(msg); } catch { /* channel closing */ } };
+  const send = (conn, msg) => { try { if (conn.open) packets(msg).forEach((x) => conn.send(x)); } catch { /* channel closing */ } };
   const drop = (conn) => { const c = conns.get(conn); if (!c) return; conns.delete(conn); c.hs.close(); conn.close(); };
 
   // Heartbeat both ways, so a vanished browser is noticed in seconds rather than minutes.
@@ -164,8 +190,10 @@ async function startHost() {
       const entry = { hs, lastSeen: Date.now() };
       conns.set(conn, entry);
       manager.handle(hs);
-      conn.on('data', (msg) => {
+      const join = assembler();
+      conn.on('data', (raw) => {
         entry.lastSeen = Date.now();
+        const msg = join(raw);
         if (!msg || msg.t !== 'e' || typeof msg.ev !== 'string' || msg.ev === 'room:create') return;
         const ack = msg.id ? (res) => send(conn, { t: 'a', id: msg.id, res }) : undefined;
         hs.receive(msg.ev, msg.data, ack);
@@ -226,11 +254,14 @@ async function joinHost(code) {
     c.on('open', () => {
       cleanup();
       conn = c;
-      client.transmit = (m) => c.open && c.send(m);
+      client.transmit = (m) => c.open && packets(m).forEach((x) => c.send(x));
       lastSeen = Date.now();
-      c.on('data', (m) => {
+      const join = assembler();
+      c.on('data', (raw) => {
         if (c !== conn) return;
         lastSeen = Date.now();
+        const m = join(raw);
+        if (!m) return;
         if (m?.t === 'bye') { stopped = true; client.connected = false; client.fire('host-lost'); return; }
         client.handle(m);
       });

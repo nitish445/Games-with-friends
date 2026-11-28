@@ -751,6 +751,69 @@ async function until(fn, label, ms = 3000) {
     assert.strictEqual(b.state.game.title, song[0], 'guesser sees the title');
     assert.ok(score(b) >= 300); }
 
+  // --- Caption This: anonymous votes
+  await start('caption', { rounds: 3 });
+  [a, b, c].forEach((p, i) => p.act({ type: 'caption', text: `caption ${i}` }));
+  await until(() => a.state.game.phase === 'vote', 'caption vote');
+  assert.ok(a.state.game.list.filter((x) => x.id).length === 1, 'only your own caption is labelled');
+  { const keyOf = (p, t) => p.state.game.list.find((x) => x.text === t).key;
+    const s0 = score(c);
+    a.act({ type: 'vote', key: keyOf(a, 'caption 2') }); b.act({ type: 'vote', key: keyOf(b, 'caption 2') }); c.act({ type: 'vote', key: keyOf(c, 'caption 0') });
+    await until(() => a.state.game.phase === 'result', 'caption result');
+    assert.strictEqual(score(c) - s0, 3, '2 votes + 1 top-caption bonus'); }
+
+  // --- Hot Seat
+  await start('hotseat');
+  { const hot = byPid(a.state.game.hot);
+    const rest = [a, b, c].filter((p) => p !== hot);
+    hot.act({ type: 'answer', text: 'Masala dosa' });
+    rest[0].act({ type: 'answer', text: 'dosa' }); rest[1].act({ type: 'answer', text: 'pizza' });
+    await until(() => a.state.game.phase === 'pick', 'hot seat pick');
+    const s0 = score(rest[0]);
+    hot.act({ type: 'pick', ids: [rest[0].pid] });
+    await until(() => a.state.game.phase === 'result', 'hot seat result');
+    assert.strictEqual(score(rest[0]) - s0, 2); }
+
+  // --- Marry Date Avoid
+  await start('mda', { rounds: 5 });
+  a.act({ type: 'pick', picks: ['marry', 'date', 'avoid'] });
+  b.act({ type: 'pick', picks: ['marry', 'date', 'avoid'] });
+  c.act({ type: 'pick', picks: ['avoid', 'marry', 'date'] });
+  await until(() => a.state.game.phase === 'result', 'mda result');
+  assert.strictEqual(a.state.game.gains[a.pid], 3, 'matched the majority on all three');
+  assert.ok(!a.state.game.gains[c.pid], 'odd one out scores 0');
+
+  // --- Kaun Hai Ye?
+  await start('whowrote', { rounds: 1 });
+  [a, b, c].forEach((p, i) => p.act({ type: 'answer', text: `secret ${i}` }));
+  await until(() => a.state.game.phase === 'guess', 'who guess');
+  { const author = [a, b, c].find((p) => p.state.game.isMine);
+    const [g1, g2] = [a, b, c].filter((p) => p !== author);
+    const s0 = score(author);
+    g1.act({ type: 'guess', id: author.pid }); g2.act({ type: 'guess', id: g1.pid });
+    await until(() => a.state.game.phase === 'reveal', 'who reveal');
+    assert.strictEqual(a.state.game.author, author.pid);
+    assert.strictEqual(score(author) - s0, 1, 'fooled one'); }
+
+  // --- Broken Telephone: write → draw → guess, big drawings arrive intact
+  await start('telephone');
+  [a, b, c].forEach((p, i) => p.act({ type: 'submit', text: `phrase ${i}` }));
+  await until(() => a.state.game.phase === 'draw', 'telephone draw');
+  { const img = 'data:image/jpeg;base64,' + 'A'.repeat(40000);
+    for (const p of [a, b, c]) assert.ok(p.state.game.prev.text.startsWith('phrase'), 'drawer sees a phrase');
+    [a, b, c].forEach((p) => p.act({ type: 'submit', img }));
+    await until(() => a.state.game.phase === 'guess', 'telephone guess');
+    assert.strictEqual(b.state.game.prev.img, img, 'drawing passed on');
+    [a, b, c].forEach((p) => p.act({ type: 'submit', text: 'a cow' }));
+    await until(() => a.state.game.phase === 'reveal', 'telephone reveal');
+    for (let k = 0; k < 2; k++) { a.act({ type: 'next' }); await wait(40); }
+    await until(() => a.state.game.showStep === 2, 'stepped through a chain');
+    const s0 = score(byPid(a.state.game.entries[1].by));
+    const liker = [a, b, c].find((p) => p.pid !== a.state.game.entries[1].by);
+    liker.act({ type: 'heart', step: 1 });
+    await until(() => a.state.game.entries[1].hearts.length === 1, 'heart');
+    assert.strictEqual(score(byPid(a.state.game.entries[1].by)) - s0, 1); }
+
   // --- Imposter
   await a.emit('game:start', 'imposter');
   await until(() => [a, b, c].every((p) => p.state.gameType === 'imposter' && p.state.game?.phase === 'clue'), 'imposter clue');

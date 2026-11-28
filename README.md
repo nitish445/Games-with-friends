@@ -9,6 +9,11 @@ Real-time party games you play in the browser with friends. Create a room, share
 | Game | Players | How it works |
 |---|---|---|
 | 🎭 **Dumb Charades** | 2–12 | The actor gets a movie (Bollywood or Hollywood) or an action, and acts it out on your video call with no talking. Everyone guesses in chat. The actor can flash classic signs ("Word 2", "Sounds like…", "Small word") on everyone's screen. |
+| 📞 **Broken Telephone** | 3–12 | Write a phrase → the next player draws it → the next guesses the drawing → and so on. Then watch each chain unfold and ❤️ your favourite moments. |
+| 😂 **Caption This** | 3–12 | A silly scene appears; everyone writes a caption, then votes anonymously for the funniest. |
+| 🔥 **Hot Seat** | 2–12 | One friend in the hot seat answers a question about themselves; everyone else guesses. The hot seat picks who got it right. |
+| 🕵️ **Kaun Hai Ye?** | 3–12 | Everyone answers a personal prompt anonymously, then guesses who wrote each answer. Fool friends for points. |
+| 💍 **Marry Date Avoid** | 2–12 | Three silly things (Maggi, Biryani, Pani puri…): give each a 💍, 🌹 or 🏃. Match the group’s majority to score. |
 | 💰 **Kaun Banega Champion** | 1–12 | Everyone climbs the same 12-question ₹1 crore ladder at once. Safe levels at ₹10,000 and ₹2,00,000, a 50:50 and an audience poll each, or walk away with your winnings. |
 | 🎵 **Song Guess** | 1–12 | Name the Bollywood song from emoji clues; then the film, year and singers appear, then letters. Guess early in chat for more points. (No lyrics, just clues.) |
 | 🍾 **Truth or Dare** | 2–12 | Spin the bottle! Whoever it points at picks Truth or Dare: do it (+1) or chicken out (−1), then spin next. One swap per turn. |

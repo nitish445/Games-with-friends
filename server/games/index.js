@@ -1,6 +1,12 @@
 const quick = require('./quickgames');
+const b3 = require('./batch3');
 
 module.exports = {
+  caption: b3.caption,
+  hotseat: b3.hotseat,
+  mda: b3.mda,
+  whowrote: b3.whowrote,
+  telephone: b3.telephone,
   sudoku: require('./sudoku'),
   mines: require('./mines'),
   ladder: require('./ladder'),

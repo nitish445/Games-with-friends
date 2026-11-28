@@ -1404,3 +1404,40 @@ button.sc-line { cursor: pointer; }
 .tp-heart { justify-self: end; border: 0; background: var(--panel); color: var(--text); border-radius: 999px; padding: 4px 10px; cursor: pointer; font-weight: 800; }
 .tp-heart.on { background: rgba(255, 107, 107, .25); }
 .tp-heart:disabled { cursor: default; }
+
+/* ---------- Rummy ---------- */
+.rm { display: grid; gap: 8px; max-width: 900px; margin: 0 auto; }
+.rm-table { display: flex; gap: 14px; justify-content: center; align-items: flex-end; background: radial-gradient(circle, #1e7a46, #0b4d2c); border-radius: 18px; padding: 10px; }
+.rm-pile { display: grid; gap: 4px; justify-items: center; }
+.rm-pile small { color: #fffc; font-size: 11px; font-weight: 700; }
+.rm-card { position: relative; width: 46px; height: 64px; border-radius: 7px; background: #fff; color: #222; border: 1px solid #bbb; display: grid; place-content: center; justify-items: center; line-height: 1; padding: 0; cursor: pointer; flex: none; box-shadow: 0 2px 3px #0004; transition: transform .12s; }
+.rm-card b { font-size: 17px; } .rm-card i { font-style: normal; font-size: 17px; }
+.rm-card small { font-size: 7px; font-weight: 800; }
+.rm-card.red { color: #d6336c; }
+.rm-card.jk { background: linear-gradient(135deg, #fff3bf, #ffd8a8); }
+.rm-card em { position: absolute; top: 2px; right: 3px; font-style: normal; font-size: 9px; font-weight: 900; color: #fff; background: #7048e8; border-radius: 4px; padding: 0 3px; }
+.rm-card.sel { transform: translateY(-10px); box-shadow: 0 0 0 3px var(--accent), 0 6px 10px #0006; }
+.rm-card.back { background: repeating-linear-gradient(45deg, #c92a2a, #c92a2a 5px, #a51111 5px, #a51111 10px); color: #fff; font-size: 26px; }
+.rm-card.empty { background: #fff2; border: 2px dashed #fff5; cursor: default; }
+.rm-card:disabled { cursor: default; }
+.rm-pile .rm-card:not(:disabled) { animation: rm-glow 0.9s infinite alternate; }
+@keyframes rm-glow { from { box-shadow: 0 0 0 2px var(--accent); } to { box-shadow: 0 0 0 5px var(--accent), 0 0 14px var(--accent); } }
+.btn.good { background: var(--good); color: #102a14; border-color: transparent; }
+.rm-last { text-align: center; margin: 0; font-size: 13px; }
+.rm-hand { display: flex; flex-wrap: wrap; gap: 10px 14px; justify-content: center; padding-top: 12px; }
+.rm-group { display: grid; gap: 4px; justify-items: center; padding: 4px 6px; border-radius: 12px; border: 2px solid transparent; }
+.rm-group.ok { border-color: rgba(81, 207, 102, .5); background: rgba(81, 207, 102, .08); }
+.rm-group small { font-size: 11px; color: var(--muted); font-weight: 700; }
+.rm-cards { display: flex; }
+.rm-cards .rm-card + .rm-card { margin-left: -14px; }
+.rm-pts { text-align: center; margin: 0; font-size: 13px; }
+.rm-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.rm-show h4 { margin: 6px 0 0; text-align: center; }
+.rm-hand.small .rm-card { width: 34px; height: 48px; }
+.rm-hand.small .rm-card b, .rm-hand.small .rm-card i { font-size: 13px; }
+@media (max-width: 480px) {
+  .rm-card { width: 38px; height: 54px; }
+  .rm-card b, .rm-card i { font-size: 14px; }
+  .rm-cards .rm-card + .rm-card { margin-left: -12px; }
+  .rm-hand { gap: 8px 8px; }
+}

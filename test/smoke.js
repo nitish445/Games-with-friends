@@ -814,6 +814,47 @@ async function until(fn, label, ms = 3000) {
     await until(() => a.state.game.entries[1].hearts.length === 1, 'heart');
     assert.strictEqual(score(byPid(a.state.game.entries[1].by)) - s0, 1); }
 
+  // --- Rummy
+  // Deal many times: every hand has exactly 13 cards (jokers included) and no card appears twice.
+  { const R = require('../server/games/rummy');
+    for (let k = 0; k < 200; k++) {
+      const fake = { connectedIds: () => ['x', 'y', 'z'], player: () => ({ connected: true }), clearTimers() {}, setTimer() {}, opts: {} };
+      const g = R.create(fake);
+      R.start({ ...fake, broadcast() {} }, g);
+      const all = Object.values(g.hands).flatMap((h) => h.flat());
+      assert.ok(Object.values(g.hands).every((h) => h.flat().length === 13), '13 cards incl. jokers');
+      assert.strictEqual(new Set([...all, ...g.deck, ...g.open, g.wildCard].map((c) => c.id)).size, 106, 'all 106 cards accounted for');
+    } }
+  await start('rummy', { rounds: 1 });
+  { const rg = () => a.state.game;
+    for (const p of [a, b, c]) assert.strictEqual(p.state.game.hand.flatMap((x) => x.cards).length, 13, '13 cards each');
+    assert.ok(!JSON.stringify(a.state.game).includes('"shown":{'), 'others’ hands hidden');
+    let cur = byPid(rg().seats[rg().turn]);
+    cur.act({ type: 'draw', from: 'closed' });
+    await until(() => cur.state.game.hasDrawn, 'rummy drew');
+    assert.strictEqual(cur.state.game.hand.flatMap((x) => x.cards).length, 14);
+    cur.act({ type: 'auto' });
+    await wait(80);
+    assert.strictEqual(cur.state.game.hand.flatMap((x) => x.cards).length, 14, 'auto-arrange keeps every card');
+    const throwId = cur.state.game.hand.flatMap((x) => x.cards)[0].id;
+    cur.act({ type: 'discard', card: throwId });
+    await until(() => rg().open?.id === throwId, 'discarded to open pile');
+    // Next player declares with a random hand: almost surely wrong, so they're out.
+    const nxt = byPid(rg().seats[rg().turn]);
+    nxt.act({ type: 'draw', from: 'open' });
+    await until(() => nxt.state.game.hasDrawn, 'took the open card');
+    const R = require('../server/games/rummy');
+    const handNow = nxt.state.game.hand.map((x) => x.cards);
+    const keep = handNow.flat().slice(1);
+    const validNow = R.scoreGroups([keep], nxt.state.game.wild).valid;
+    nxt.act({ type: 'declare', card: handNow.flat()[0].id });
+    if (!validNow) await until(() => rg().status[nxt.pid] === 'wrong', 'wrong declaration = out');
+    // The last player drops: one player left, so they win the deal.
+    const turnP = byPid(rg().seats[rg().turn]);
+    if (rg().phase === 'play' && !turnP.state.game.hasDrawn) turnP.act({ type: 'drop' });
+    await until(() => rg().phase === 'show', 'deal ends when one player is left');
+    assert.ok(rg().shown && rg().result.winner, 'hands shown with a winner'); }
+
   // --- Imposter
   await a.emit('game:start', 'imposter');
   await until(() => [a, b, c].every((p) => p.state.gameType === 'imposter' && p.state.game?.phase === 'clue'), 'imposter clue');

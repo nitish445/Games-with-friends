@@ -37,6 +37,7 @@ Real-time party games you play in the browser with friends. Create a room, share
 
 | Game | Players | How it works |
 |---|---|---|
+| 🃏 **Rummy** | 2–6 | 13-card Indian Rummy: sequences and sets, a wild joker plus printed jokers, the pure-sequence rule, drop (20/40) or declare. ✨ Auto-arrange finds the best grouping. |
 | 🂡 **Teen Patti** | 2–6 | The 3-card favourite with **pretend chips**: blind or seen, chaal, raise, show or pack. Trail › Pure sequence › Sequence › Colour › Pair › High card. |
 | ♟️ **Chess** | 2 (+ watchers) | Full rules (castling, en passant, promotion, checkmate, stalemate, 50-move rule), tap-to-move with legal-move dots, and winner stays on. |
 | 💣 **Mine Battle** | 1–8 | A shared minefield, taking turns: dig safe cells for points, flag a mine to go again, hit one and lose 5. Long-press (or Flag mode) to flag. |

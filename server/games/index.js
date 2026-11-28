@@ -7,6 +7,7 @@ module.exports = {
   mda: b3.mda,
   whowrote: b3.whowrote,
   telephone: b3.telephone,
+  rummy: require('./rummy'),
   sudoku: require('./sudoku'),
   mines: require('./mines'),
   ladder: require('./ladder'),

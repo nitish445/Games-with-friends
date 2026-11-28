@@ -38,6 +38,7 @@ function quickRounds(spec) {
   }
 
   return {
+    spec, // lets other games (Brain Gym) reuse the question generators
     title: spec.title,
     minPlayers: spec.minPlayers || 1,
     create: (room) => ({ round: 1, rounds: optNum(room, 'rounds', spec.roundChoices || [10, 15, 20], spec.defRounds || 10), ...(spec.init ? spec.init(room) : {}) }),

@@ -13,6 +13,13 @@ Real-time party games you play in the browser with friends. Create a room, share
 | 🧱 **Falling Blocks** | Stack falling shapes and clear lines; faster every 10 lines. Tap to rotate, swipe to move/drop. |
 | 🎵 **Memory Sequence** | Repeat a growing pattern of coloured lights and notes. |
 | 🧩 **Slide Puzzle** | 3×3, 4×4 or 5×5: slide tiles into order in the fewest moves. |
+| 🗓️ **Daily Challenge** | A new set every day, the same for everyone: today’s 5-letter word, 5 jumbles and speed maths. Streaks + a share card for WhatsApp. |
+| 🟩 **Shabd** | Guess the 5-letter word in 6 tries (🟩 right spot, 🟨 wrong spot). English or Hinglish. Friends race on the same word and see each other’s colours, not letters. |
+| 🏋️ **Brain Gym** | Mixed workout: maths, colour trap, odd emoji, bigger-or-smaller, jumbles and flags. |
+| 🔎 **Word Search** | Find 8 themed words hidden in any direction. Drag across them. |
+| 🖼️ **Nonogram** | Shade squares using the number clues to reveal a hidden picture (10×10) or a quick 5×5. |
+| 🔤 **Jumble** | Unscramble words: animals, food, cities, things, sports. |
+| 🌍 **Flags & Capitals** | 80 countries: name the flag or pick the capital. |
 
 **🎉 Party games**
 

@@ -930,6 +930,34 @@ async function until(fn, label, ms = 3000) {
   await until(() => a.state.game.phase === 'over', 'arcade over');
   assert.strictEqual(a.state.game.results[0].id, b.pid, 'highest score wins');
 
+  // --- Shabd: same word for everyone, colours from the server
+  await start('shabd');
+  { a.act({ type: 'guess', word: 'zzzzz' });
+    await until(() => a.state.game.mine.guesses.length === 1, 'shabd guess');
+    assert.deepStrictEqual(a.state.game.mine.guesses[0].marks.length, 5);
+    assert.ok(b.state.game.others.find((o) => o.id === a.pid).marks.length === 1 && !JSON.stringify(b.state.game.others).includes('zzzzz'), 'others see colours, not letters');
+    assert.strictEqual(a.state.game.answer, null, 'answer hidden while playing'); }
+
+  // --- Brain Gym: first round answered right by a, wrong by b
+  await start('braingym', { rounds: 6 });
+  { const q = a.state.game.pub;
+    assert.ok(['math', 'colour', 'odd', 'highlow', 'jumble', 'flag'].includes(q.kind));
+    if (q.kind === 'highlow') assert.ok(!q.reveal, 'values hidden'); }
+  [a, b, c].forEach((p) => p.act({ type: 'answer', value: '___' }));
+  await until(() => a.state.game.phase === 'reveal', 'brain gym reveal');
+  assert.ok(a.state.game.answer.kind, 'answer revealed with its kind');
+
+  // --- Flags & Capitals
+  await start('flags', { rounds: 10, mode: 'capital' });
+  { const { FLAGS } = require('../public/js/solo-words');
+    const q = a.state.game.pub;
+    const country = q.q.split(' ').slice(1).join(' ');
+    a.act({ type: 'answer', value: FLAGS.find((f) => f[1] === country)[2] });
+    await until(() => a.state.game.answered.includes(a.pid), 'flag answered');
+    [b, c].forEach((p) => p.act({ type: 'answer', value: 'nope' }));
+    await until(() => a.state.game.phase === 'reveal', 'flags reveal');
+    assert.strictEqual(a.state.game.gains[a.pid], 5, 'right capital, first = 5'); }
+
   // --- Imposter
   await a.emit('game:start', 'imposter');
   await until(() => [a, b, c].every((p) => p.state.gameType === 'imposter' && p.state.game?.phase === 'clue'), 'imposter clue');

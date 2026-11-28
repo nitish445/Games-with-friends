@@ -1,8 +1,16 @@
 const quick = require('./quickgames');
 const b3 = require('./batch3');
 const { makeArcade } = require('./arcade');
+const s2 = require('./solo2');
 
 module.exports = {
+  shabd: s2.shabd,
+  jumble: s2.jumble,
+  flags: s2.flags,
+  braingym: s2.brainGym,
+  wordsearch: makeArcade({ title: 'Word Search' }),
+  nonogram: makeArcade({ title: 'Nonogram', variants: ['10', '5'] }),
+  daily: makeArcade({ title: 'Daily Challenge' }),
   g2048: makeArcade({ title: '2048' }),
   snake: makeArcade({ title: 'Snake' }),
   blocks: makeArcade({ title: 'Falling Blocks' }),

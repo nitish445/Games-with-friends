@@ -10,6 +10,16 @@
     teams: { key: 'teams', label: 'Play in teams (🔴 Red vs 🔵 Blue)', type: 'bool' },
   };
   const GAMES = [
+    { cat: 'solo', type: 'daily', emoji: '🗓️', title: 'Daily Challenge', min: 1, desc: 'A new set every day, the same for everyone: today’s word, 5 jumbles and speed maths. Keep your streak and share your score!' },
+    { cat: 'solo', type: 'shabd', emoji: '🟩', title: 'Shabd', min: 1, desc: 'Guess the 5-letter word in 6 tries: 🟩 right spot, 🟨 wrong spot. English or Hinglish! Race friends on the same word.',
+      settings: [{ key: 'lang', label: 'Words', type: 'choice', values: ['en', 'hi'], labels: { en: 'English', hi: 'Hinglish' }, def: 'en' }] },
+    { cat: 'solo', type: 'braingym', emoji: '🏋️', title: 'Brain Gym', min: 1, desc: 'A mixed workout: maths, colours, odd emoji, bigger-or-smaller, jumbles and flags, one after another.', settings: [S.rounds([6, 12, 18], 12)] },
+    { cat: 'solo', type: 'wordsearch', emoji: '🔎', title: 'Word Search', min: 1, desc: 'Find 8 hidden words (any direction!) in a themed grid. Faster = more points.' },
+    { cat: 'solo', type: 'nonogram', emoji: '🖼️', title: 'Nonogram', min: 1, desc: 'Use the number clues to shade the grid and reveal a hidden picture.',
+      settings: [{ key: 'variant', label: 'Puzzle', type: 'choice', values: ['10', '5'], labels: { 10: '10×10 picture', 5: '5×5 quick' }, def: '10' }] },
+    { cat: 'solo', type: 'jumble', emoji: '🔤', title: 'Jumble', min: 1, desc: 'Unscramble the word before time runs out: animals, food, cities, sports and more.', settings: [S.rounds([10, 15, 20], 10)] },
+    { cat: 'solo', type: 'flags', emoji: '🌍', title: 'Flags & Capitals', min: 1, desc: 'Name the country from its flag, or pick its capital. 80 countries.',
+      settings: [S.rounds([10, 15, 20], 10), { key: 'mode', label: 'Questions', type: 'choice', values: ['mix', 'flag', 'capital'], labels: { mix: 'Mix', flag: 'Flags', capital: 'Capitals' }, def: 'mix' }] },
     { cat: 'solo', type: 'g2048', emoji: '🔢', title: '2048', min: 1, desc: 'Swipe to slide tiles; equal numbers merge. Can you make 2048? With friends: same tiles, highest score wins.' },
     { cat: 'solo', type: 'snake', emoji: '🐍', title: 'Snake', min: 1, desc: 'Eat apples, grow longer, get faster. Don’t bite yourself!' },
     { cat: 'solo', type: 'blocks', emoji: '🧱', title: 'Falling Blocks', min: 1, desc: 'Stack the falling shapes and clear full lines. It speeds up every 10 lines.' },
@@ -580,6 +590,8 @@
 
     render(st) {
       this.state = st;
+      // Solo: hide the chat box unless this game is played by typing guesses in chat.
+      document.body.classList.toggle('chat-game', ['emoji', 'songguess', 'scribble', 'charades'].includes(st.gameType));
       Call.onState();
       $('#roomCode').textContent = st.code;
       const title = GAMES.find((g) => g.type === st.gameType)?.title;

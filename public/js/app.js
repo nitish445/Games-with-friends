@@ -34,7 +34,8 @@
     { cat: 'party', type: 'scribble', emoji: '✏️', title: 'Scribble', min: 2, desc: 'One player draws, everyone else races to guess the word in chat.',
       settings: [S.rounds([2, 3, 4, 5], 3), { key: 'drawTime', label: 'Drawing time', type: 'choice', values: [60, 80, 120], unit: 's', def: 80 },
         { key: 'words', label: 'Your own words', type: 'text', placeholder: 'e.g. samosa, auto rickshaw, our teacher' },
-        { key: 'onlyCustom', label: 'Use only my words', type: 'bool' }] },
+        { key: 'onlyCustom', label: 'Use only my words', type: 'bool' },
+        { key: 'teams', label: 'Pictionary teams (🔴 vs 🔵, needs 4+). Your team guesses, the other team can steal for half points', type: 'bool' }] },
     { cat: 'party', type: 'imposter', emoji: '🕵️', title: 'Imposter', min: 3, desc: 'Everyone knows the secret word, except one. Give clues, then vote out the imposter.',
       settings: [S.rounds([1, 2, 3], 2, 'Clue rounds')] },
     { cat: 'party', type: 'npat', emoji: '📝', title: 'Name Place Animal Thing', min: 2, desc: 'The classic! One letter, fill every category fast. Shout STOP when you’re done!',
@@ -48,6 +49,9 @@
     { cat: 'party', type: 'twotruths', emoji: '🤞', title: 'Two Truths & a Lie', min: 3, desc: 'Write 3 facts about yourself, one fake. Can your friends spot the lie?' },
     { cat: 'party', type: 'wyr', emoji: '🤔', title: 'Would You Rather', min: 2, desc: 'Impossible choices! See how the group splits, with a point for siding with the majority.',
       settings: [S.rounds([5, 10, 15], 10), S.lang] },
+    { cat: 'party', type: 'songguess', emoji: '🎵', title: 'Song Guess', min: 1, desc: 'Name the Bollywood song from emoji clues, then the film, year and singers. Guess early for more points!',
+      settings: [S.rounds([5, 10, 15], 10), { key: 'era', label: 'Songs', type: 'choice', values: ['all', 'classic', 'modern'], labels: { all: 'All', classic: 'Before 2005', modern: '2005 onwards' }, def: 'all' }] },
+    { cat: 'party', type: 'ladder', emoji: '💰', title: 'Kaun Banega Champion', min: 1, desc: 'Everyone climbs the ₹1 crore question ladder together. 50:50, audience poll, or walk away with your winnings!' },
     { cat: 'party', type: 'emoji', emoji: '😀', title: 'Emoji Guess', min: 1, desc: 'Decode emoji puzzles: 🚂🇨🇭💑 = ? Bollywood, Hollywood and phrases. Guess in chat!',
       settings: [S.rounds([5, 10, 15], 10), { key: 'pack', label: 'Puzzles', type: 'choice', values: ['all', 'Bollywood', 'Hollywood', 'Phrases'], labels: { all: 'Everything' }, def: 'all' }] },
     { cat: 'party', type: 'neverhave', emoji: '🙋', title: 'Never Have I Ever', min: 2, desc: 'Answer secretly, then the big reveal: who has done it? 👀',
@@ -59,6 +63,8 @@
     { cat: 'board', type: 'teenpatti', emoji: '🂡', title: 'Teen Patti', min: 2, desc: 'The 3-card favourite with pretend chips: blind or seen, chaal, raise, show or pack!',
       settings: [S.rounds([5, 10, 20], 10, 'Hands')] },
     { cat: 'board', type: 'chess', emoji: '♟️', title: 'Chess', min: 2, desc: 'Full rules: castling, en passant, promotion, checkmate. Winner stays on for the next challenger.' },
+    { cat: 'board', type: 'mines', emoji: '💣', title: 'Mine Battle', min: 1, desc: 'One shared minefield, take turns. Dig safe cells for points, flag mines to go again, and don’t go 💥!',
+      settings: [{ key: 'size', label: 'Board', type: 'choice', values: ['small', 'medium', 'large'], labels: { small: 'Small 8×8', medium: 'Medium 10×10', large: 'Large 12×12' }, def: 'medium' }] },
     { cat: 'board', type: 'checkers', emoji: '🔴', title: 'Checkers', min: 2, desc: 'Classic draughts: diagonal moves, compulsory jumps, multi-jumps and kings. Winner stays on.' },
     { cat: 'board', type: 'reversi', emoji: '⚫', title: 'Reversi', min: 2, desc: 'Sandwich your opponent’s discs to flip them. Most discs when the board fills up wins.' },
     { cat: 'board', type: 'ludo', emoji: '🎲', title: 'Ludo', min: 2, desc: 'The classic! Roll a 6 to come out, capture opponents, race all 4 tokens home.' },
@@ -72,6 +78,8 @@
     { cat: 'board', type: 'connect4', emoji: '🟡', title: 'Connect Four', min: 2, desc: 'Drop discs, connect four in a row. Winner stays on.' },
     { cat: 'board', type: 'dots', emoji: '🟦', title: 'Dots & Boxes', min: 2, desc: '2–4 players draw lines. Close a box to score and go again.' },
     { cat: 'board', type: 'memory', emoji: '🃏', title: 'Memory Match', min: 2, desc: 'Take turns flipping cards. Find a pair to score and flip again.' },
+    { cat: 'quick', type: 'sudoku', emoji: '🔢', title: 'Sudoku Race', min: 1, desc: 'Same puzzle for everyone. Race to solve it first; wrong numbers count as mistakes.',
+      settings: [{ key: 'level', label: 'Difficulty', type: 'choice', values: ['easy', 'medium', 'hard'], labels: { easy: 'Easy · 10 min', medium: 'Medium · 15 min', hard: 'Hard · 20 min' }, def: 'easy' }] },
     { cat: 'quick', type: 'colourtrap', emoji: '🎨', title: 'Colour Trap', min: 1, desc: 'The word says RED but it’s painted blue. Tap the INK colour, fast! Harder than it looks.',
       settings: [S.rounds([15, 20, 30], 20)] },
     { cat: 'quick', type: 'oddemoji', emoji: '🔍', title: 'Spot the Odd Emoji', min: 1, desc: 'One emoji in the grid is different. First to spot it wins the round!', settings: [S.rounds([10, 15, 20], 10)] },
@@ -139,7 +147,7 @@
     resultsHtml(results, title) {
       const medals = ['🥇', '🥈', '🥉'];
       return `<div class="results"><h3>${title}</h3>
-        ${results.map((p, i) => `<div class="row"><span class="rank">${medals[i] || i + 1}</span>${this.avatar(p, 28)}<span class="pname">${esc(p.name)}</span><span class="pscore">${p.score}</span></div>`).join('')}
+        ${results.map((p, i) => `<div class="row"><span class="rank">${medals[i] || i + 1}</span>${this.avatar(p, 28)}<span class="pname">${esc(p.name)}</span>${p.note ? `<span class="muted">${esc(p.note)}</span>` : ""}<span class="pscore">${p.score}</span></div>`).join('')}
         ${this.isHost()
           ? `<div class="actions"><button class="btn primary" data-again>Play again</button><button class="btn" data-lobby>Back to lobby</button></div>`
           : `<p class="muted" style="text-align:center">Waiting for the host…</p>`}
@@ -593,7 +601,7 @@
             .filter(Boolean).join(' · ');
           return `<li class="${p.id === this.pid ? 'me' : ''} ${p.connected ? '' : 'off'} ${hl.includes(p.id) ? 'hl' : ''}">
             ${this.avatar(p)}<span class="pname">${esc(p.name)}<small>${tags || '&nbsp;'}</small></span>
-            ${st.gameType ? `<span class="pscore">${p.score}</span>` : ''}</li>`;
+            ${st.gameType ? `${p.note ? `<span class="muted">${esc(p.note)}</span>` : ""}<span class="pscore">${p.score}</span>` : ''}</li>`;
         }).join('');
         // Compact chips for phones/tablets, where the side panel is hidden.
         $('#playerStrip').innerHTML = [...st.players]

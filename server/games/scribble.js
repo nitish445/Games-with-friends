@@ -1,5 +1,6 @@
 const { SCRIBBLE_WORDS } = require('./words');
-const { shuffle, normalize, levenshtein, standings, optNum, optBool, optList } = require('./util');
+const { shuffle, normalize, levenshtein, standings, optNum, optBool, optList, makeTeams, teamTotals } = require('./util');
+const TEAM_NAMES = ['🔴 Red', '🔵 Blue'];
 
 const CHOOSE_MS = 15_000;
 const REVEAL_MS = 5_000;
@@ -80,12 +81,17 @@ function finish(room, g) {
   room.clearTimers();
   g.phase = 'over';
   g.results = standings(room);
-  room.system(`🏆 ${g.results[0]?.name ?? 'Nobody'} wins Scribble!`, 'good');
+  if (g.teams) {
+    const t = teamTotals(room, g.teams);
+    room.system(t[0] === t[1] ? '🤝 The teams are tied!' : `🏆 ${TEAM_NAMES[t[0] > t[1] ? 0 : 1]} team wins Pictionary!`, 'good');
+  } else room.system(`🏆 ${g.results[0]?.name ?? 'Nobody'} wins Scribble!`, 'good');
   room.broadcast();
 }
 
+// In team mode only the drawer's teammates need to guess; the other team can still steal points.
+const guessersOf = (room, g) => room.connectedIds().filter((id) => id !== g.drawer && (!g.teams || g.teams[id] === g.teams[g.drawer]));
 function checkAllGuessed(room, g) {
-  const guessers = room.connectedIds().filter((id) => id !== g.drawer);
+  const guessers = guessersOf(room, g);
   if (guessers.length > 0 && guessers.every((id) => g.guessed.includes(id))) endTurn(room, g, 'all');
 }
 
@@ -95,20 +101,37 @@ module.exports = {
 
   create(room) {
     const custom = optList(room, 'words').map((w) => w.toLowerCase());
+    const ids = room.connectedIds();
+    const teams = optBool(room, 'teams') && ids.length >= 4 ? makeTeams(ids) : null;
+    // Teams take turns drawing: Red, Blue, Red, Blue…
+    let order = shuffle(ids);
+    if (teams) {
+      const red = order.filter((id) => teams[id] === 0), blue = order.filter((id) => teams[id] === 1);
+      order = [];
+      for (let i = 0; i < Math.max(red.length, blue.length); i++) order.push(...[red[i], blue[i]].filter(Boolean));
+    }
     return {
+      teams,
       rounds: optNum(room, 'rounds', [2, 3, 4, 5], 3),
       drawMs: optNum(room, 'drawTime', [60, 80, 120], 80) * 1000,
       custom,
       words: optBool(room, 'onlyCustom') && custom.length >= 3 ? custom : [...SCRIBBLE_WORDS, ...custom],
       phase: 'starting', round: 1, turnIdx: 0, turnId: 0,
-      order: shuffle(room.connectedIds()), used: new Set(),
+      order, used: new Set(),
       drawer: null, word: null, choices: [], strokes: [], guessed: [], revealed: new Set(),
     };
   },
 
   start(room, g) { startTurn(room, g); },
 
-  join(room, g, pid) { if (!g.order.includes(pid)) g.order.push(pid); },
+  join(room, g, pid) {
+    if (!g.order.includes(pid)) g.order.push(pid);
+    if (g.teams && !(pid in g.teams)) {
+      const n = [0, 0];
+      Object.values(g.teams).forEach((t) => n[t]++);
+      g.teams[pid] = n[0] <= n[1] ? 0 : 1;
+    }
+  },
 
   leave(room, g, pid) {
     const i = g.order.indexOf(pid);
@@ -141,11 +164,13 @@ module.exports = {
     if (guess === answer) {
       const total = g.endsAt - g.startedAt;
       const left = Math.max(0, g.endsAt - Date.now());
-      const pts = 50 + Math.round(250 * (left / total)) + Math.max(0, 100 - g.guessed.length * 25);
+      const steal = g.teams && g.teams[pid] !== g.teams[g.drawer];
+      let pts = 50 + Math.round(250 * (left / total)) + Math.max(0, 100 - g.guessed.length * 25);
+      if (steal) pts = Math.round(pts / 2);
       room.addScore(pid, pts);
-      room.addScore(g.drawer, 40);
+      if (!steal) room.addScore(g.drawer, 40);
       g.guessed.push(pid);
-      room.system(`✅ ${p.name} guessed the word! (+${pts})`, 'good');
+      room.system(steal ? `🥷 ${p.name} stole the word for ${TEAM_NAMES[g.teams[pid]]}! (+${pts})` : `✅ ${p.name} guessed the word! (+${pts})`, 'good');
       room.broadcast();
       checkAllGuessed(room, g);
       return true;
@@ -219,6 +244,8 @@ module.exports = {
       knows,
       guessed: g.guessed,
       endsAt: g.endsAt,
+      teams: g.teams,
+      teamScores: g.teams ? teamTotals(room, g.teams) : null,
       results: g.results || null,
     };
   },

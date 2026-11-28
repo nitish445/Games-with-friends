@@ -141,7 +141,7 @@
   App.registerGame('scribble', {
     mount(el, a) {
       app = a;
-      el.innerHTML = `<div class="scribble">
+      el.innerHTML = `<div class="scribble"><div data-teams></div>
         <div class="sc-top"><span class="pill" data-round></span><div class="sc-word" data-word></div><span data-timer></span></div>
         <div class="sc-canvas-wrap"><canvas width="${W}" height="${H}"></canvas><div class="sc-overlay hidden"></div></div>
         <div class="sc-tools hidden"></div>
@@ -183,6 +183,7 @@
       if (!g || g.phase === 'over') return '';
       if (id === g.drawer) return '✏️ drawing';
       if (g.guessed.includes(id)) return '✅ guessed';
+      if (g.teams && g.drawer) return g.teams[id] === g.teams[g.drawer] ? '🎯 guessing' : '🥷 can steal';
       return '';
     },
 
@@ -194,6 +195,7 @@
       }
       const me = app.pid;
       const drawerName = app.pname(g.drawer);
+      root.querySelector('[data-teams]').innerHTML = g.teams ? app.teamBar(g.teams, g.teamScores) : '';
       root.querySelector('[data-round]').textContent = `Round ${g.round}/${g.rounds}`;
       root.querySelector('[data-timer]').innerHTML = ['choosing', 'drawing', 'reveal'].includes(g.phase) ? app.timer(g.endsAt) : '';
 
@@ -204,7 +206,7 @@
           ? `<small>Draw this:</small>${app.esc(g.word)}`
           : g.knows
             ? `<small>You got it! 🎉</small>${app.esc(g.word)}`
-            : `<small>Guess the word · ${letters} letters</small>${app.esc(spaced(g.word))}`;
+            : `<small>${g.teams && g.teams[me] !== g.teams[g.drawer] ? '🥷 Steal it for half points' : 'Guess the word'} · ${letters} letters</small>${app.esc(spaced(g.word))}`;
       } else if (g.phase === 'choosing') {
         wordEl.innerHTML = `<small>${g.drawer === me ? 'Your turn!' : `${drawerName} is choosing`}</small>…`;
       } else if (g.phase === 'reveal') {

@@ -1,6 +1,10 @@
 const quick = require('./quickgames');
 
 module.exports = {
+  sudoku: require('./sudoku'),
+  mines: require('./mines'),
+  ladder: require('./ladder'),
+  songguess: require('./songguess'),
   checkers: require('./checkers'),
   reversi: require('./reversi'),
   highlow: quick.highLow,

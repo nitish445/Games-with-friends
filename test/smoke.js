@@ -531,6 +531,27 @@ async function until(fn, label, ms = 3000) {
   const neutralIdx = spyP.state.game.cards.findIndex((c0) => c0.owner === 'neutral' && !c0.revealed);
   operative.act({ type: 'tap', i: neutralIdx });
   await until(() => a.state.game.turn === 1 - team && a.state.game.phase === 'clue', 'bystander ends the turn');
+  // --- Scribble in Pictionary-teams mode (4 players)
+  a.s.emit('game:stop');
+  await until(() => !a.state.gameType, 'stopped for scribble teams');
+  await a.emit('game:start', { type: 'scribble', opts: { teams: true } });
+  await until(() => sw4.every((p) => p.state.game?.phase === 'choosing'), 'teams scribble choosing');
+  { const tg = a.state.game;
+    assert.ok(tg.teams && Object.keys(tg.teams).length === 4, 'four players split into teams');
+    const dr = sw4.find((p) => p.pid === tg.drawer);
+    dr.act({ type: 'choose', index: 0 });
+    await until(() => dr.state.game.phase === 'drawing', 'teams drawing');
+    const w = dr.state.game.word;
+    const mate = sw4.find((p) => p !== dr && tg.teams[p.pid] === tg.teams[dr.pid]);
+    const rival = sw4.find((p) => tg.teams[p.pid] !== tg.teams[dr.pid]);
+    const rs0 = score(rival);
+    rival.s.emit('chat', w);
+    await until(() => a.state.game.guessed.includes(rival.pid), 'rival steals');
+    assert.ok(score(rival) > rs0, 'steal scores');
+    assert.strictEqual(a.state.game.phase, 'drawing', 'a steal does not end the turn');
+    mate.s.emit('chat', w);
+    await until(() => a.state.game.phase === 'reveal', 'turn ends when the drawer’s team guessed');
+    assert.ok(a.state.game.teamScores.every((n) => n >= 0)); }
   a.s.emit('game:stop');
   e.s.emit('room:leave');
   await until(() => a.state.players.length === 3 && !a.state.gameType, 'eve left');
@@ -665,6 +686,70 @@ async function until(fn, label, ms = 3000) {
   assert.ok(!a.state.game.pub.reveal, 'values hidden while asking');
   [a, b, c].forEach((p) => p.act({ type: 'answer', value: 'a' }));
   await until(() => a.state.game.phase === 'reveal' && a.state.game.pub.reveal, 'highlow reveal');
+
+  // --- Sudoku Race
+  await start('sudoku');
+  { const puzzle = a.state.game.puzzle;
+    const { countSolutions } = require('../server/games/sudoku');
+    assert.strictEqual(countSolutions(puzzle.slice()), 1, 'unique solution');
+    // Solve it locally to know the answers.
+    const sol = puzzle.slice();
+    (function solve() { const i = sol.indexOf(0); if (i < 0) return true;
+      for (let v = 1; v <= 9; v++) { const ok = [...Array(81).keys()].every((j) => j === i || sol[j] !== v || !(Math.floor(j / 9) === Math.floor(i / 9) || j % 9 === i % 9 || (Math.floor(j / 27) === Math.floor(i / 27) && Math.floor((j % 9) / 3) === Math.floor((i % 9) / 3))));
+        if (ok) { sol[i] = v; if (solve()) return true; sol[i] = 0; } } return false; })();
+    const blank = puzzle.findIndex((v) => !v);
+    b.act({ type: 'set', i: blank, v: (sol[blank] % 9) + 1 });
+    await until(() => a.state.game.progress[b.pid].mistakes === 1, 'wrong number = mistake');
+    for (let i = 0; i < 81; i++) if (!puzzle[i]) a.act({ type: 'set', i, v: sol[i] });
+    await until(() => a.state.game.progress[a.pid].place === 1, 'a solves first');
+    assert.strictEqual(a.state.game.progress[a.pid].pts, 10);
+    assert.ok(a.state.game.solution && !b.state.game.solution, 'solution only for finishers'); }
+
+  // --- Mine Battle
+  await start('mines', { size: 'small' });
+  { const mb = () => a.state.game;
+    const p1 = byPid(mb().turn);
+    const s1 = score(p1);
+    p1.act({ type: 'open', i: 27 });
+    await until(() => mb().board[27] && mb().turn !== p1.pid, 'first dig safe, turn passes');
+    assert.ok(!mb().board[27].boom, 'first dig never a mine');
+    assert.strictEqual(score(p1), s1, 'the first dig is free');
+    const p2 = byPid(mb().turn);
+    const hidden = mb().board.map((c0, i) => (c0 ? -1 : i)).filter((i) => i >= 0);
+    p2.act({ type: 'open', i: hidden[0] });
+    await until(() => mb().board[hidden[0]], 'second dig');
+    assert.ok(mb().last.kind === 'open' ? mb().last.pts >= 1 : mb().last.pts === -5, 'dig scored'); }
+
+  // --- Kaun Banega Champion
+  await start('ladder');
+  { const lg = () => a.state.game;
+    assert.strictEqual(lg().correct, null, 'answer hidden');
+    b.act({ type: 'fifty' });
+    await until(() => b.state.game.me.hidden.length === 2, '50:50 hides two');
+    c.act({ type: 'poll' });
+    await until(() => c.state.game.me.poll, 'audience poll');
+    assert.strictEqual(c.state.game.me.poll.reduce((x, y) => x + y, 0), 100, 'poll adds to 100%');
+    c.act({ type: 'walk' });
+    const opts = lg().options;
+    const { EASY } = require('../server/games/ladder-content');
+    const right = opts.findIndex((o) => EASY.some((q) => q[0] === lg().question && q[1] === o));
+    a.act({ type: 'answer', choice: right });
+    b.act({ type: 'answer', choice: [0, 1, 2, 3].find((i) => i !== right && !b.state.game.me.hidden.includes(i)) });
+    await until(() => lg().phase === 'reveal', 'ladder reveal');
+    assert.strictEqual(a.state.game.me.level, 1);
+    assert.strictEqual(b.state.game.me.status, 'out');
+    assert.strictEqual(c.state.game.me.status, 'walked');
+    await until(() => lg().phase === 'ask' && lg().n === 1, 'next question, a still in', 8000); }
+
+  // --- Song Guess
+  await start('songguess', { rounds: 5 });
+  { const { SONGS } = require('../server/games/song-content');
+    const song = SONGS.find((s0) => s0[4] === a.state.game.emoji);
+    assert.ok(a.state.game.film === null && a.state.game.title === null, 'only emojis at first');
+    b.s.emit('chat', song[0].toLowerCase().replace(/a/, 'aa')); // a small typo still counts
+    await until(() => a.state.game.solved.includes(b.pid), 'song guessed');
+    assert.strictEqual(b.state.game.title, song[0], 'guesser sees the title');
+    assert.ok(score(b) >= 300); }
 
   // --- Imposter
   await a.emit('game:start', 'imposter');

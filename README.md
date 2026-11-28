@@ -9,9 +9,11 @@ Real-time party games you play in the browser with friends. Create a room, share
 | Game | Players | How it works |
 |---|---|---|
 | 🎭 **Dumb Charades** | 2–12 | The actor gets a movie (Bollywood or Hollywood) or an action, and acts it out on your video call with no talking. Everyone guesses in chat. The actor can flash classic signs ("Word 2", "Sounds like…", "Small word") on everyone's screen. |
+| 💰 **Kaun Banega Champion** | 1–12 | Everyone climbs the same 12-question ₹1 crore ladder at once. Safe levels at ₹10,000 and ₹2,00,000, a 50:50 and an audience poll each, or walk away with your winnings. |
+| 🎵 **Song Guess** | 1–12 | Name the Bollywood song from emoji clues; then the film, year and singers appear, then letters. Guess early in chat for more points. (No lyrics, just clues.) |
 | 🍾 **Truth or Dare** | 2–12 | Spin the bottle! Whoever it points at picks Truth or Dare: do it (+1) or chicken out (−1), then spin next. One swap per turn. |
 | 🔪 **Mafia** | 2–12 (4+ with bots) | A flip-card role reveal, then night and day. Roles: Mafia, Doctor (never the same save twice in a row), Detective, and optional ⭐ Sheriff (double vote), 🎩 Godfather (looks innocent to the Detective) and 🃏 Jester (wins alone if voted out). **⚖️ Trials:** the most-voted player gets last words, then everyone votes Guilty or Innocent. **Every vote is public**: live voter faces on each player, today's votes, and 📜 town records of every night, vote and verdict. **📖 Storyteller mode**, private ✎ 🤔/✅ suspicion notes, **🤖 bots** to fill seats, and a private Mafia night chat and ghost chat. |
-| ✏️ **Scribble** | 2–12 | One player draws a word, everyone else races to guess it in chat. Letter hints appear over time. 3 rounds. |
+| ✏️ **Scribble** | 2–12 | One player draws a word, everyone else races to guess it in chat. Letter hints appear over time. **Pictionary teams** option (4+): 🔴 vs 🔵, your team guesses and the other team can steal for half points. |
 | 🕵️ **Imposter** | 3–12 | Everyone gets the secret word except the imposter. One-word clues, then a vote; a caught imposter can still win by guessing the word. |
 | 🎵 **Antakshari** | 2–12 | Sing a song starting with the given letter (on your call), type its first line, and everyone votes 👍/👎. The next singer gets its last letter. |
 | 🤥 **Fake Answers** | 3–12 | Write a believable fake answer to a weird-but-true question, then spot the real one. +3 for finding the truth, +2 for every friend you fool. |
@@ -32,6 +34,7 @@ Real-time party games you play in the browser with friends. Create a room, share
 |---|---|---|
 | 🂡 **Teen Patti** | 2–6 | The 3-card favourite with **pretend chips**: blind or seen, chaal, raise, show or pack. Trail › Pure sequence › Sequence › Colour › Pair › High card. |
 | ♟️ **Chess** | 2 (+ watchers) | Full rules (castling, en passant, promotion, checkmate, stalemate, 50-move rule), tap-to-move with legal-move dots, and winner stays on. |
+| 💣 **Mine Battle** | 1–8 | A shared minefield, taking turns: dig safe cells for points, flag a mine to go again, hit one and lose 5. Long-press (or Flag mode) to flag. |
 | 🔴 **Checkers** | 2 (+ watchers) | English draughts: diagonal moves, compulsory captures, multi-jumps and kings. Winner stays on. |
 | ⚫ **Reversi** | 2 (+ watchers) | Sandwich discs to flip them; a player with no move passes. Most discs at the end wins. |
 | 🎲 **Ludo** | 2–4 | The classic: roll a 6 to come out, capture opponents (except on ★ safe squares), race all 4 tokens home. A 6, a capture or reaching home earns another roll. |
@@ -44,7 +47,7 @@ Real-time party games you play in the browser with friends. Create a room, share
 | 🟦 **Dots & Boxes** | 2–4 | Draw lines; close a box to claim it and go again. |
 | 🃏 **Memory Match** | 2–8 | Flip two cards; find a pair to score and flip again. |
 
-**⚡ Quick games** (fastest correct answer scores most): 🎨 Colour Trap (tap the ink colour, not the word), 🔍 Spot the Odd Emoji, 🧮 Math Sprint, ⬆️ Higher or Lower (heights, speeds, sizes, weights), 🪢 Hangman (take turns guessing letters, shared lives), 🧠 Trivia Quiz, ⌨️ Typing Race, ⚡ Reflex, ✊ RPS Showdown.
+**⚡ Quick games** (fastest correct answer scores most): 🔢 Sudoku Race (same puzzle for all, easy/medium/hard, notes mode), 🎨 Colour Trap (tap the ink colour, not the word), 🔍 Spot the Odd Emoji, 🧮 Math Sprint, ⬆️ Higher or Lower (heights, speeds, sizes, weights), 🪢 Hangman (take turns guessing letters, shared lives), 🧠 Trivia Quiz, ⌨️ Typing Race, ⚡ Reflex, ✊ RPS Showdown.
 
 ### Extras
 

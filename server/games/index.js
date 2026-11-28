@@ -1,4 +1,9 @@
 module.exports = {
+  npat: require('./npat'),
+  teenpatti: require('./teenpatti'),
+  chess: require('./chess'),
+  story: require('./story'),
+  vibe: require('./vibe'),
   twotruths: require('./twotruths'),
   wyr: require('./wyr'),
   emoji: require('./emoji'),

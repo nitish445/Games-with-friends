@@ -16,6 +16,9 @@ Real-time party games you play in the browser with friends. Create a room, share
 | 🎵 **Antakshari** | 2–12 | Sing a song starting with the given letter (on your call), type its first line, and everyone votes 👍/👎. The next singer gets its last letter. |
 | 🤥 **Fake Answers** | 3–12 | Write a believable fake answer to a weird-but-true question, then spot the real one. +3 for finding the truth, +2 for every friend you fool. |
 | 🔤 **Word Chain** | 2–12 | Say a word starting with the last letter of the previous one before the fuse burns out. The others can veto non-words (so Hinglish words work too). Last one standing wins. |
+| 📝 **Name Place Animal Thing** | 2–12 | A random letter; fill Name, Place, Animal, Thing (+ optional Movie & Food). First to finish can shout STOP (5 seconds for everyone else). Review together and veto fakes: unique = 10, shared = 5. |
+| 📜 **Story Chain** | 3–12 | One story per player, written in parallel. Each line is written seeing only the line before it. Then the stories are read out and everyone votes for the funniest line. |
+| 🎚️ **Vibe Check** | 3–12 | One player sees a secret spot on a scale (Cold ↔ Hot, Cheap ↔ Expensive…) and gives a clue; everyone slides to where they think it is. Closer means more points. |
 | 🕵️‍♀️ **Spy Words** | 4–12 | 🔴 vs 🔵 teams. Each spymaster sees which of 25 words are their agents and gives a one-word clue + number; teammates tap words. Find all your agents first, and don't touch the assassin 💀. |
 | 🤞 **Two Truths & a Lie** | 3–12 | Write three facts about yourself, one false; everyone guesses each person's lie. |
 | 🤔 **Would You Rather** | 2–12 | Impossible choices (English or Hinglish), see the group's split; a point for siding with the majority. |
@@ -27,6 +30,8 @@ Real-time party games you play in the browser with friends. Create a room, share
 
 | Game | Players | How it works |
 |---|---|---|
+| 🂡 **Teen Patti** | 2–6 | The 3-card favourite with **pretend chips**: blind or seen, chaal, raise, show or pack. Trail › Pure sequence › Sequence › Colour › Pair › High card. |
+| ♟️ **Chess** | 2 (+ watchers) | Full rules (castling, en passant, promotion, checkmate, stalemate, 50-move rule), tap-to-move with legal-move dots, and winner stays on. |
 | 🎲 **Ludo** | 2–4 | The classic: roll a 6 to come out, capture opponents (except on ★ safe squares), race all 4 tokens home. A 6, a capture or reaching home earns another roll. |
 | 🎟️ **Tambola** | 1–12 | Housie! Everyone gets a real 3×9 ticket. Numbers are called with classic calls; mark them and claim Early Five, Top/Middle/Bottom Line and Full House. Wrong claims are a bogey (−25). |
 | 🂡 **Bluff** | 2–10 | Play 1–4 cards face-down claiming the current rank. Anyone can call “Bluff!”: a liar picks up the pile, and so does a wrong accuser. Empty your hand to win. |
@@ -132,6 +137,7 @@ server/
     charades.js truthdare.js mafia.js neverhave.js colorclash.js snakes.js
     ludo.js tambola.js bluff.js fake.js antakshari.js battleship.js wordchain.js
     spywords.js twotruths.js wyr.js emoji.js hangman.js
+    npat.js teenpatti.js chess.js story.js vibe.js
     duel.js turns.js util.js words.js content.js fun-content.js fake-content.js more-content.js hinglish.js   (helpers + content)
 client-net/index.js  peer-to-peer mode: runs server/rooms.js in the host's browser over WebRTC
 public/js/call.js    voice & video calls (WebRTC mesh)

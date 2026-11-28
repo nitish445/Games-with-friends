@@ -520,7 +520,7 @@ async function until(fn, label, ms = 3000) {
   spyP.act({ type: 'clue', word: sg.cards[0].word, n: 2 });
   await wait(100);
   assert.strictEqual(a.state.game.phase, 'clue', 'clue that is on the board is rejected');
-  spyP.act({ type: 'clue', word: 'ZEBRAFISH', n: 2 });
+  spyP.act({ type: 'clue', word: 'XYZZY', n: 2 }); // can't overlap any board word
   await until(() => a.state.game.phase === 'guess', 'clue given');
   const team = sg.turn;
   const operative = sw4.find((p) => p.state.game.me === team && !p.state.game.amSpy);
@@ -534,6 +534,92 @@ async function until(fn, label, ms = 3000) {
   a.s.emit('game:stop');
   e.s.emit('room:leave');
   await until(() => a.state.players.length === 3 && !a.state.gameType, 'eve left');
+
+  // --- Name Place Animal Thing
+  await start('npat', { rounds: 3 });
+  const npL = a.state.game.letter;
+  const npWords = (w) => ({ Name: `${npL}${w}a`, Place: `${npL}${w}p`, Animal: `${npL}${w}n`, Thing: `${npL}${w}t` });
+  b.act({ type: 'answers', answers: { ...npWords('b'), Name: `${npL}shared` } });
+  c.act({ type: 'answers', answers: { ...npWords('c'), Name: `${npL}shared`, Thing: 'Zebra' } });
+  await wait(100);
+  a.act({ type: 'answers', answers: npWords('a'), stop: true, done: true });
+  await until(() => a.state.game.phase === 'stopping', 'STOP called');
+  await until(() => a.state.game.phase === 'review', 'npat review', 7000);
+  assert.ok(a.state.game.answers[b.pid], 'answers visible in review');
+  b.act({ type: 'veto', pid: a.pid, cat: 'Animal' });
+  c.act({ type: 'veto', pid: a.pid, cat: 'Animal' });
+  await until(() => a.state.game.answers[a.pid][2].vetoes.length === 2, 'vetoes counted');
+  [a, b, c].forEach((p) => p.act({ type: 'reviewed' }));
+  await until(() => a.state.game.phase === 'scored', 'npat scored');
+  const npPts = (p) => a.state.game.answers[p.pid].map((x) => x.pts);
+  assert.deepStrictEqual(npPts(a), [10, 10, 0, 10], 'majority veto removes an answer');
+  assert.deepStrictEqual(npPts(b).slice(0, 1), [5], 'shared answer scores 5');
+  assert.strictEqual(npPts(c)[3], 0, 'wrong first letter scores 0');
+
+  // --- Teen Patti
+  await start('teenpatti', { rounds: 5 });
+  const tg = a.state.game;
+  assert.strictEqual(tg.pot, 30, 'boot of 10 from each player');
+  const tcur = byPid(tg.seats[tg.turn]);
+  assert.strictEqual(tcur.state.game.myCards, null, 'blind until you look');
+  tcur.act({ type: 'see' });
+  await until(() => tcur.state.game.myCards?.length === 3, 'cards seen');
+  const chipsBefore = tcur.state.game.chips[tcur.pid];
+  tcur.act({ type: 'chaal' });
+  await until(() => a.state.game.chips[tcur.pid] === chipsBefore - 20, 'seen chaal costs 2× stake');
+  for (let k = 0; k < 2; k++) {
+    const g2 = a.state.game; if (g2.phase !== 'play') break;
+    byPid(g2.seats[g2.turn]).act({ type: 'pack' });
+    await until(() => a.state.game.phase !== 'play' || a.state.game.seats[a.state.game.turn] !== g2.seats[g2.turn], 'packed');
+  }
+  await until(() => a.state.game.phase === 'showdown', 'pot won');
+  assert.strictEqual(Object.values(a.state.game.chips).reduce((x, y) => x + y, 0), 3000, 'no chips created or lost');
+
+  // --- Chess: Fool's Mate
+  await start('chess');
+  const [white, black] = a.state.game.seats.map(byPid);
+  const mv = async (p, from, to) => { p.act({ type: 'move', from, to }); await until(() => a.state.game.last?.to === to, `move ${from}-${to}`); };
+  assert.strictEqual(white.state.game.legal.length, 20, '20 legal opening moves');
+  await mv(white, 53, 45); // f3
+  await mv(black, 12, 28); // e5
+  await mv(white, 54, 38); // g4
+  await mv(black, 3, 39); // Qh4#
+  await until(() => a.state.game.result, 'checkmate detected');
+  assert.strictEqual(a.state.game.result.winner, black.pid);
+  assert.match(a.state.game.result.how, /checkmate/);
+
+  // --- Story Chain
+  await start('story', { rounds: 4 });
+  for (let t = 0; t < 4; t++) {
+    await until(() => a.state.game.phase === 'write' && a.state.game.turn === t, `story turn ${t}`);
+    [a, b, c].forEach((p, i) => p.act({ type: 'line', text: `line ${t} by ${['a', 'b', 'c'][i]}` }));
+    await until(() => a.state.game.turn === t + 1 || a.state.game.phase !== 'write', `turn ${t} done`);
+  }
+  assert.strictEqual(a.state.game.phase, 'read');
+  assert.strictEqual(a.state.game.stories[0].lines.length, 4, 'each story got 4 lines');
+  for (let k = 0; k < 3; k++) { a.act({ type: 'skipRead' }); await wait(60); }
+  await until(() => a.state.game.phase === 'vote', 'story vote');
+  const bLine = (() => { const st = a.state.game.stories; for (let si = 0; si < st.length; si++) { const li = st[si].lines.findIndex((l) => l.id === b.pid); if (li >= 0) return `${si}:${li}`; } })();
+  a.act({ type: 'vote', key: bLine }); c.act({ type: 'vote', key: bLine });
+  const cLine = (() => { const st = a.state.game.stories; for (let si = 0; si < st.length; si++) { const li = st[si].lines.findIndex((l) => l.id === c.pid); if (li >= 0) return `${si}:${li}`; } })();
+  b.act({ type: 'vote', key: cLine });
+  await until(() => a.state.game.phase === 'over', 'story over');
+  assert.strictEqual(score(b), 2, 'two votes for b’s line');
+
+  // --- Vibe Check
+  await start('vibe');
+  const psychic = byPid(a.state.game.psychic);
+  assert.ok(psychic.state.game.target !== null, 'psychic sees the target');
+  assert.ok([a, b, c].filter((p) => p !== psychic).every((p) => p.state.game.target === null), 'others don’t');
+  const vibeTarget = psychic.state.game.target;
+  psychic.act({ type: 'clue', text: 'Masala chai' });
+  await until(() => a.state.game.phase === 'guess', 'vibe guessing');
+  const gs = [a, b, c].filter((p) => p !== psychic);
+  gs[0].act({ type: 'guess', value: vibeTarget, lock: true });
+  gs[1].act({ type: 'guess', value: vibeTarget > 50 ? 0 : 100, lock: true });
+  await until(() => a.state.game.phase === 'reveal', 'vibe reveal');
+  assert.strictEqual(a.state.game.gains[gs[0].pid], 4, 'bullseye = 4');
+  assert.strictEqual(a.state.game.gains[psychic.pid], 2, 'psychic gets the average');
 
   // --- Imposter
   await a.emit('game:start', 'imposter');

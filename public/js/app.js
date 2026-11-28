@@ -68,6 +68,7 @@
     { cat: 'board', type: 'teenpatti', emoji: '🂡', title: 'Teen Patti', min: 2, desc: 'The 3-card favourite with pretend chips: blind or seen, chaal, raise, show or pack!',
       settings: [S.rounds([5, 10, 20], 10, 'Hands')] },
     { cat: 'board', type: 'chess', emoji: '♟️', title: 'Chess', min: 2, desc: 'Full rules: castling, en passant, promotion, checkmate. Winner stays on for the next challenger.' },
+    { cat: 'board', type: 'carrom', emoji: '🎯', title: 'Carrom', min: 2, desc: 'Flick the striker! Real physics, 2–4 players, each from their own side. ⚪ 20, ⚫ 10, 🔴 queen 50 (cover her!).' },
     { cat: 'board', type: 'rummy', emoji: '🃏', title: 'Rummy', min: 2, desc: '13-card Indian Rummy: make sequences and sets, wild jokers, pure sequence rule, drop or declare. Auto-arrange helps!',
       settings: [S.rounds([1, 3, 5], 3, 'Deals')] },
     { cat: 'board', type: 'mines', emoji: '💣', title: 'Mine Battle', min: 1, desc: 'One shared minefield, take turns. Dig safe cells for points, flag mines to go again, and don’t go 💥!',

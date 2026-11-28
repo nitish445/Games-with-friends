@@ -1441,3 +1441,12 @@ button.sc-line { cursor: pointer; }
   .rm-cards .rm-card + .rm-card { margin-left: -12px; }
   .rm-hand { gap: 8px 8px; }
 }
+
+/* ---------- Carrom ---------- */
+.cr { display: grid; gap: 8px; justify-items: center; user-select: none; -webkit-user-select: none; }
+.cr-board { padding: clamp(8px, 2.4vw, 16px); background: linear-gradient(135deg, #5c3a21, #2d1a0e); border-radius: 14px; box-shadow: var(--shadow); }
+.cr-board canvas { display: block; width: min(560px, calc(100vw - 60px), calc(var(--app-h, 100dvh) - 390px)); min-width: 230px; aspect-ratio: 1; touch-action: none; border-radius: 4px; }
+.cr-controls { width: min(560px, 100%); display: grid; gap: 2px; text-align: center; }
+.cr-controls input { width: 100%; accent-color: var(--accent); height: 28px; }
+.cr-controls p { margin: 0; font-size: 12px; }
+.cr-note { margin: 0; text-align: center; font-size: 13px; }

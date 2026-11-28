@@ -855,6 +855,27 @@ async function until(fn, label, ms = 3000) {
     await until(() => rg().phase === 'show', 'deal ends when one player is left');
     assert.ok(rg().shown && rg().result.winner, 'hands shown with a winner'); }
 
+  // --- Carrom
+  await start('carrom');
+  { const cg = () => a.state.game;
+    const P = require('../public/js/carrom-physics');
+    const shooter = byPid(cg().seats[cg().turn]);
+    const other = byPid(cg().seats.find((id) => id !== shooter.pid));
+    other.act({ type: 'shoot', t: 0.5, vx: 0, vy: -3 });
+    await wait(80);
+    assert.ok(!cg().shot, 'only the current player can shoot');
+    const side = cg().sides[cg().turn];
+    const dir = [[0, -1], [0, 1], [1, 0], [-1, 0]][side];
+    shooter.act({ type: 'shoot', t: 0.5, vx: dir[0] * 3 + 0.01, vy: dir[1] * 3 });
+    await until(() => cg().shot?.no === 1, 'carrom shot');
+    const replay = P.simulate(cg().shot.before);
+    const fin = replay.pieces.filter((p) => p.id !== 's');
+    const ret = new Set(cg().notes.some((n) => n.includes('go back')) ? cg().shot.pocketed : []);
+    assert.ok(fin.every((p, i) => ret.has(p.id) || (p.x === cg().pieces[i].x && p.y === cg().pieces[i].y)), 'replay matches the server exactly');
+    const coins = cg().shot.pocketed.filter((id) => id !== 's');
+    if (!coins.length || cg().shot.pocketed.includes('s')) assert.notStrictEqual(cg().seats[cg().turn], shooter.pid, 'turn passes');
+    else assert.strictEqual(cg().seats[cg().turn], shooter.pid, 'pocketed = shoot again'); }
+
   // --- Imposter
   await a.emit('game:start', 'imposter');
   await until(() => [a, b, c].every((p) => p.state.gameType === 'imposter' && p.state.game?.phase === 'clue'), 'imposter clue');

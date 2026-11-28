@@ -897,6 +897,30 @@ async function until(fn, label, ms = 3000) {
     assert.strictEqual(kg().lastResult.how, 'breath');
     assert.ok(kg().score[defTeam] > before[defTeam], 'defenders score when the raider runs out of breath'); }
 
+  // --- Business Board
+  await start('business', { rounds: 15 });
+  { const bg = () => a.state.game;
+    const p1 = byPid(bg().seats[bg().turn]);
+    p1.act({ type: 'roll' });
+    await until(() => bg().rollNo === 1, 'rolled');
+    const sq = bg().pos[p1.pid];
+    if (bg().phase === 'buy') {
+      const price = bg().board[sq].price, cash0 = bg().cash[p1.pid];
+      p1.act({ type: 'buy' });
+      await until(() => bg().board[sq].owner === p1.pid, 'bought');
+      assert.strictEqual(bg().cash[p1.pid], cash0 - price);
+    }
+    while (bg().phase === 'roll' && bg().seats[bg().turn] === p1.pid) { p1.act({ type: 'roll' }); await wait(60); if (bg().phase === 'buy') { p1.act({ type: 'pass' }); await wait(60); } }
+    if (bg().phase === 'end' && bg().seats[bg().turn] === p1.pid) { p1.act({ type: 'end' }); }
+    await until(() => bg().seats[bg().turn] !== p1.pid, 'turn passed');
+    // Trade: p1 offers ₹500 for nothing; the other accepts.
+    const p2 = byPid(bg().seats.find((id) => id !== p1.pid));
+    const c1 = bg().cash[p1.pid], c2 = bg().cash[p2.pid];
+    p1.act({ type: 'trade', to: p2.pid, give: { props: [], cash: 500 }, get: { props: [], cash: 0 } });
+    await until(() => p2.state.game.trade, 'trade offered');
+    p2.act({ type: 'tradeReply', accept: true });
+    await until(() => !bg().trade && bg().cash[p2.pid] === c2 + 500 && bg().cash[p1.pid] === c1 - 500, 'trade done'); }
+
   // --- Imposter
   await a.emit('game:start', 'imposter');
   await until(() => [a, b, c].every((p) => p.state.gameType === 'imposter' && p.state.game?.phase === 'clue'), 'imposter clue');

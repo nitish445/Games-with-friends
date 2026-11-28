@@ -37,6 +37,7 @@ Real-time party games you play in the browser with friends. Create a room, share
 
 | Game | Players | How it works |
 |---|---|---|
+| 🏙️ **Business Board** | 2–6 | Our own property-trading board across Indian cities: buy, charge rent (double for a full colour group), build houses and hotels, Surprise cards, jail, and make deals with friends. Richest after the last round (or last one standing) wins. |
 | 🎯 **Carrom** | 2–4 | Real physics: slide the striker along your baseline, drag back and release to flick. ⚪ 20, ⚫ 10, 🔴 queen 50 (cover her with your next coin). Pocket a coin to shoot again; striker in a pocket is −10. Everyone sees the shot replayed. |
 | 🃏 **Rummy** | 2–6 | 13-card Indian Rummy: sequences and sets, a wild joker plus printed jokers, the pure-sequence rule, drop (20/40) or declare. ✨ Auto-arrange finds the best grouping. |
 | 🂡 **Teen Patti** | 2–6 | The 3-card favourite with **pretend chips**: blind or seen, chaal, raise, show or pack. Trail › Pure sequence › Sequence › Colour › Pair › High card. |

@@ -68,6 +68,8 @@
     { cat: 'board', type: 'teenpatti', emoji: '🂡', title: 'Teen Patti', min: 2, desc: 'The 3-card favourite with pretend chips: blind or seen, chaal, raise, show or pack!',
       settings: [S.rounds([5, 10, 20], 10, 'Hands')] },
     { cat: 'board', type: 'chess', emoji: '♟️', title: 'Chess', min: 2, desc: 'Full rules: castling, en passant, promotion, checkmate. Winner stays on for the next challenger.' },
+    { cat: 'board', type: 'business', emoji: '🏙️', title: 'Business Board', min: 2, desc: 'Buy Indian cities, collect rent, build houses & hotels, make deals with friends. Richest after the last round wins!',
+      settings: [S.rounds([15, 25, 40], 25)] },
     { cat: 'board', type: 'carrom', emoji: '🎯', title: 'Carrom', min: 2, desc: 'Flick the striker! Real physics, 2–4 players, each from their own side. ⚪ 20, ⚫ 10, 🔴 queen 50 (cover her!).' },
     { cat: 'board', type: 'rummy', emoji: '🃏', title: 'Rummy', min: 2, desc: '13-card Indian Rummy: make sequences and sets, wild jokers, pure sequence rule, drop or declare. Auto-arrange helps!',
       settings: [S.rounds([1, 3, 5], 3, 'Deals')] },

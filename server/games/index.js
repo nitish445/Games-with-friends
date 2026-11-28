@@ -10,6 +10,7 @@ module.exports = {
   rummy: require('./rummy'),
   carrom: require('./carrom'),
   kabaddi: require('./kabaddi'),
+  business: require('./business'),
   sudoku: require('./sudoku'),
   mines: require('./mines'),
   ladder: require('./ladder'),

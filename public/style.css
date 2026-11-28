@@ -1476,3 +1476,44 @@ button.sc-line { cursor: pointer; }
 .kd-tackle.hot { background: linear-gradient(135deg, #1c7ed6, #5f3dc4); box-shadow: 0 0 0 4px #ffd43b; animation: pulse-k .5s infinite alternate; }
 .kd-tackle:disabled { opacity: .5; }
 @keyframes pulse-k { to { transform: scale(1.03); } }
+
+/* ---------- Business Board ---------- */
+.bb { display: grid; gap: 8px; max-width: 760px; margin: 0 auto; }
+.bb-board { display: grid; grid-template-columns: 1.3fr repeat(7, 1fr) 1.3fr; grid-template-rows: 1.3fr repeat(7, 1fr) 1.3fr; gap: 2px; width: min(720px, 100%, max(280px, calc(var(--app-h, 100dvh) - 240px))); aspect-ratio: 1; justify-self: center; background: #1b4332; padding: 3px; border-radius: 10px; }
+.bb-sq { position: relative; border: 0; padding: 1px; background: #f8f3e6; color: #222; border-radius: 3px; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; font-size: clamp(6.5px, 1.6vw, 11px); line-height: 1.05; min-width: 0; box-shadow: inset 0 0 0 2px var(--own, transparent); }
+.bb-sq .band { position: absolute; top: 0; left: 0; right: 0; height: 22%; }
+.bb-sq .nm { font-weight: 800; text-align: center; word-break: break-word; margin-top: 18%; }
+.bb-sq .nm em { display: block; font-style: normal; font-size: 1.6em; }
+.bb-sq.corner .nm, .bb-sq:not(.city) .nm { margin-top: 0; }
+.bb-sq.corner { background: #ffe8cc; }
+.bb-sq .pr { color: #555; font-weight: 700; }
+.bb-sq .hs { font-size: .9em; letter-spacing: -2px; }
+.bb-sq .own { position: absolute; bottom: 0; left: 0; right: 0; height: 4px; background: var(--own); }
+.bb-sq .tokens { position: absolute; inset: auto 1px 5px 1px; display: flex; flex-wrap: wrap; gap: 1px; justify-content: center; }
+.bb-sq .tokens b { width: clamp(9px, 2.6vw, 16px); height: clamp(9px, 2.6vw, 16px); border-radius: 50%; color: #fff; font-size: clamp(6px, 1.6vw, 9px); display: grid; place-items: center; box-shadow: 0 0 0 1.5px #fff, 0 1px 3px #000a; animation: sign-pop .3s; }
+.bb-sq.focus { outline: 3px solid var(--accent); z-index: 2; }
+.bb-center { grid-row: 2 / 9; grid-column: 2 / 9; background: radial-gradient(circle, #2d6a4f, #1b4332); border-radius: 6px; display: grid; align-content: center; justify-items: center; gap: 4px; padding: 6px; color: #fff; text-align: center; overflow: hidden; }
+.bb-dice { font-size: clamp(34px, 10vw, 64px); line-height: 1; letter-spacing: 4px; }
+.bb-turn, .bb-round { margin: 0; font-weight: 800; font-size: clamp(11px, 2.8vw, 16px); }
+.bb-round { font-size: 11px; color: #fffa; }
+.bb-card { background: #ffe066; color: #222; border-radius: 10px; padding: 6px 10px; font-weight: 800; font-size: clamp(10px, 2.4vw, 14px); animation: sign-pop .35s; max-width: 90%; }
+.bb-log { font-size: clamp(9px, 2.1vw, 12px); color: #fffd; display: grid; gap: 1px; max-width: 95%; }
+.bb-log div:not(:first-child) { opacity: .65; }
+.bb-actions, .bb-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.bb-detail { background: var(--bg2); border-radius: 14px; padding: 10px 12px; position: relative; overflow: hidden; }
+.bb-detail .band { position: absolute; left: 0; top: 0; bottom: 0; width: 6px; }
+.bb-detail p { margin: 4px 0; font-size: 13px; }
+.bb-money { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: center; font-size: 13px; font-weight: 700; }
+.bb-money span { display: flex; align-items: center; gap: 4px; }
+.bb-money b { width: 10px; height: 10px; border-radius: 50%; }
+.bb-money .cur { color: var(--accent); } .bb-money .broke { opacity: .5; text-decoration: line-through; }
+.bb-help { text-align: center; font-size: 12px; margin: 0; }
+.bb-offer { background: rgba(255, 212, 59, .15); border: 2px solid var(--accent); border-radius: 14px; padding: 10px; text-align: center; display: grid; gap: 6px; }
+.bb-pending { text-align: center; margin: 0; font-size: 13px; }
+.bb-trade { background: var(--bg2); border-radius: 14px; padding: 10px; display: grid; gap: 8px; }
+.bb-trade h4, .bb-trade h5 { margin: 0; }
+.bb-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.bb-cols > div { display: grid; gap: 4px; align-content: start; }
+.bb-cols input[type=number] { font-size: 16px; }
+.bb-chip { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.bb-chip i { width: 10px; height: 10px; border-radius: 3px; flex: none; }

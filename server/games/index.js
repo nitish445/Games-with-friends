@@ -1,7 +1,13 @@
 const quick = require('./quickgames');
 const b3 = require('./batch3');
+const { makeArcade } = require('./arcade');
 
 module.exports = {
+  g2048: makeArcade({ title: '2048' }),
+  snake: makeArcade({ title: 'Snake' }),
+  blocks: makeArcade({ title: 'Falling Blocks' }),
+  memory1: makeArcade({ title: 'Memory Sequence' }),
+  slide: makeArcade({ title: 'Slide Puzzle', variants: ['4', '3', '5'] }),
   caption: b3.caption,
   hotseat: b3.hotseat,
   mda: b3.mda,

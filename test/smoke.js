@@ -921,6 +921,15 @@ async function until(fn, label, ms = 3000) {
     p2.act({ type: 'tradeReply', accept: true });
     await until(() => !bg().trade && bg().cash[p2.pid] === c2 + 500 && bg().cash[p1.pid] === c1 - 500, 'trade done'); }
 
+  // --- Score attack (2048 etc.): same seed for everyone, highest score wins
+  await start('g2048');
+  assert.ok([a, b, c].every((p) => p.state.game.seed === a.state.game.seed), 'same seed for all');
+  a.act({ type: 'progress', score: 120 });
+  await until(() => b.state.game.board.find((x) => x.id === a.pid).score === 120, 'live score shared', 3000);
+  a.act({ type: 'done', score: 900, label: '900 · tile 64' }); b.act({ type: 'done', score: 1500 }); c.act({ type: 'done', score: 300 });
+  await until(() => a.state.game.phase === 'over', 'arcade over');
+  assert.strictEqual(a.state.game.results[0].id, b.pid, 'highest score wins');
+
   // --- Imposter
   await a.emit('game:start', 'imposter');
   await until(() => [a, b, c].every((p) => p.state.gameType === 'imposter' && p.state.game?.phase === 'clue'), 'imposter clue');

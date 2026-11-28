@@ -56,6 +56,8 @@ window.Sfx = (() => {
       try { SOUNDS[name]?.(); } catch { /* audio unavailable */ }
       if (VIBES[name] && navigator.vibrate) try { navigator.vibrate(VIBES[name]); } catch { /* not allowed */ }
     },
+    // A musical note (for games like Memory Sequence and Tap Tap Dhol).
+    note(freq, dur = 0.3, type = 'triangle', vol = 0.18) { if (!muted) try { tone(freq, 0, dur, type, vol); } catch { /* audio unavailable */ } },
     toggle() {
       muted = !muted;
       try { localStorage.setItem('gwf-muted', muted ? '1' : '0'); } catch { /* ignore */ }

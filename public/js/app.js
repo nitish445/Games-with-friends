@@ -10,6 +10,12 @@
     teams: { key: 'teams', label: 'Play in teams (🔴 Red vs 🔵 Blue)', type: 'bool' },
   };
   const GAMES = [
+    { cat: 'solo', type: 'g2048', emoji: '🔢', title: '2048', min: 1, desc: 'Swipe to slide tiles; equal numbers merge. Can you make 2048? With friends: same tiles, highest score wins.' },
+    { cat: 'solo', type: 'snake', emoji: '🐍', title: 'Snake', min: 1, desc: 'Eat apples, grow longer, get faster. Don’t bite yourself!' },
+    { cat: 'solo', type: 'blocks', emoji: '🧱', title: 'Falling Blocks', min: 1, desc: 'Stack the falling shapes and clear full lines. It speeds up every 10 lines.' },
+    { cat: 'solo', type: 'memory1', emoji: '🎵', title: 'Memory Sequence', min: 1, desc: 'Watch the lights and sounds, then repeat the pattern. One more step each round.' },
+    { cat: 'solo', type: 'slide', emoji: '🧩', title: 'Slide Puzzle', min: 1, desc: 'Slide the numbered tiles back into order in as few moves as you can.',
+      settings: [{ key: 'variant', label: 'Size', type: 'choice', values: ['3', '4', '5'], labels: { 3: '3×3 easy', 4: '4×4 classic', 5: '5×5 hard' }, def: '4' }] },
     { cat: 'party', type: 'charades', emoji: '🎭', title: 'Dumb Charades', min: 2, desc: 'Act out a movie on your video call, no talking! Everyone else guesses in chat.',
       settings: [S.rounds([1, 2, 3], 2), { key: 'actTime', label: 'Acting time', type: 'choice', values: [60, 100, 150], unit: 's', def: 100 },
         { key: 'category', label: 'What to act', type: 'choice', values: ['all', 'Bollywood', 'Hollywood', 'Actions'], labels: { all: 'Everything' }, def: 'all' },
@@ -106,7 +112,9 @@
     { cat: 'quick', type: 'reflex', emoji: '⚡', title: 'Reflex', min: 1, desc: 'Wait for green, then tap! Fastest reactions win; jump early and you’re out.', settings: [S.rounds([3, 5, 10], 5)] },
     { cat: 'quick', type: 'rps', emoji: '✊', title: 'RPS Showdown', min: 2, desc: 'Everyone throws at once. Score a point for every player you beat.', settings: [S.rounds([3, 5, 10], 5)] },
   ];
-  const CATS = { party: '🎉 Party games', board: '🎲 Board & card games', quick: '⚡ Quick games' };
+  const CATS = { solo: '🧩 Solo & arcade', party: '🎉 Party games', board: '🎲 Board & card games', quick: '⚡ Quick games' };
+  // Playable alone: one-player games, and games where 🤖 computer players fill the seats.
+  const soloOK = (g) => g.min <= 1 || g.bots;
 
   // A per-tab player id lets a refresh rejoin the same seat with the same score.
   const store = {
@@ -240,7 +248,7 @@
 
       const showError = (msg) => { $('#homeError').textContent = msg; };
       const status = (t) => { $('#connStatus').textContent = t; };
-      const busy = (on) => { $('#createBtn').disabled = on; $('#joinBtn').disabled = on; };
+      const busy = (on) => { $('#createBtn').disabled = on; $('#joinBtn').disabled = on; $('#soloBtn').disabled = on; };
 
       // Two ways to play:
       //  - "server": the Node server (npm start / Render / Railway) serves the Socket.IO client.
@@ -260,8 +268,12 @@
 
       const enter = (res) => {
         showError('');
-        store.set('gwf-room', res.code);
-        history.replaceState(null, '', `${location.pathname}?room=${res.code}`);
+        document.body.classList.toggle('solo', !!this.socket.solo);
+        if (!this.socket.solo) {
+          this.solo = false;
+          store.set('gwf-room', res.code);
+          history.replaceState(null, '', `${location.pathname}?room=${res.code}`);
+        }
         $('#home').classList.add('hidden');
         $('#room').classList.remove('hidden');
         document.body.classList.add('in-room');
@@ -270,7 +282,7 @@
         this.chatChoice = {};
         this.lastChatKey = null;
         setTimeout(() => this.wake?.(), 0);
-        if (this.socket.isHost) this.system('You’re hosting this room from this tab. Keep it open: closing or refreshing it ends the room for everyone.');
+        if (this.socket.isHost && !this.socket.solo) this.system('You’re hosting this room from this tab. Keep it open: closing or refreshing it ends the room for everyone.');
       };
 
       if (this.mode === 'server') {
@@ -342,6 +354,25 @@
         } finally { busy(false); }
       };
 
+      const solo = async () => {
+        const name = nameInput.value.trim() || 'You';
+        if (nameInput.value.trim()) store.set('gwf-name', name, true);
+        busy(true);
+        try {
+          this.dropP2P();
+          const { socket, code } = Net.startLocal();
+          this.socket = socket;
+          this.solo = true;
+          this.attach(socket);
+          const res = await request(socket, 'room:create', { name, pid, code });
+          if (res?.error) throw new Error(res.error);
+          enter(res);
+        } catch (e) {
+          this.dropP2P();
+          showError(e.message || 'Something went wrong, please try again.');
+        } finally { busy(false); }
+      };
+      $('#soloBtn').onclick = solo;
       $('#createBtn').onclick = create;
       $('#joinBtn').onclick = join;
       codeInput.addEventListener('keydown', (e) => e.key === 'Enter' && join());
@@ -374,7 +405,7 @@
       $('#reactBtn').onclick = () => bar.classList.toggle('hidden');
 
       $('#leaveBtn').onclick = () => {
-        if (this.socket?.isHost && !confirm('You’re the host. Leaving closes the room for everyone. Leave?')) return;
+        if (this.socket?.isHost && !this.solo && !confirm('You’re the host. Leaving closes the room for everyone. Leave?')) return;
         this.socket?.emit('room:leave');
         setTimeout(() => this.dropP2P(), 200);
         this.leaveToHome();
@@ -389,7 +420,7 @@
 
       // A peer-to-peer host closing their tab ends the room, so ask first.
       window.addEventListener('beforeunload', (e) => {
-        if (this.socket?.isHost && this.state) { e.preventDefault(); e.returnValue = ''; }
+        if (this.socket?.isHost && !this.solo && this.state) { e.preventDefault(); e.returnValue = ''; }
       });
 
       this.setupMobile();
@@ -493,7 +524,8 @@
     },
 
     dropP2P() {
-      if (this.mode === 'p2p' && this.socket) {
+      if ((this.mode === 'p2p' || this.solo) && this.socket) {
+        if (this.solo) { this.solo = false; document.body.classList.remove('solo'); }
         this.socket.disconnect();
         this.socket = null;
       }
@@ -632,28 +664,29 @@
       stage.innerHTML = `<div class="lobby">
         <h3>${host ? 'Pick a game' : 'Lobby'}</h3>
         <p>${host ? 'You’re the host — choose what to play.' : `Waiting for ${this.pname(this.state.hostId)} to pick a game…`}</p>
-        <div class="invite top">📨 Invite friends: <code>${esc(url)}</code> <span>or room code <b style="color:var(--accent)">${this.state.code}</b></span></div>
+        ${this.solo ? '<div class="invite top">🧍 Solo mode: everything runs on this device, no internet needed. Want friends? Go back and create a room.</div>'
+          : `<div class="invite top">📨 Invite friends: <code>${esc(url)}</code> <span>or room code <b style="color:var(--accent)">${this.state.code}</b></span></div>`}
         ${this.state.session?.length ? `<div class="session"><h4>🏆 Tonight’s leaderboard</h4>${this.state.session.slice(0, 10).map((p, i) => `
           <div class="srow"><span class="rank">${['🥇', '🥈', '🥉'][i] || i + 1}</span>${this.avatar(p, 24)}<span class="pname">${esc(p.name)}</span>
           <span class="muted">${p.wins} win${p.wins === 1 ? '' : 's'} · ${p.games} game${p.games === 1 ? '' : 's'}</span><span class="pscore">${p.pts}</span></div>`).join('')}
           <p class="muted small">Each game: 🥇 3 pts, 🥈 2, 🥉 1</p></div>` : ''}
         <div class="lobby-tools">
-          <input data-search type="search" placeholder="🔍 Search ${GAMES.length} games…" value="${esc(this.lobbyQ || '')}" autocomplete="off" />
+          <input data-search type="search" placeholder="🔍 Search ${GAMES.filter((g) => !this.solo || soloOK(g)).length} games…" value="${esc(this.lobbyQ || '')}" autocomplete="off" />
           <div class="cat-chips">${[['all', 'All'], ...Object.entries(CATS)].map(([k, l]) => `<button data-catf="${k}" class="${(this.lobbyCat || 'all') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         </div>
         ${(() => {
           const q = (this.lobbyQ || '').trim().toLowerCase();
-          const match = (g) => (!q || `${g.title} ${g.desc}`.toLowerCase().includes(q)) && ((this.lobbyCat || 'all') === 'all' || g.cat === this.lobbyCat);
+          const match = (g) => (!this.solo || soloOK(g)) && (!q || `${g.title} ${g.desc}`.toLowerCase().includes(q)) && ((this.lobbyCat || 'all') === 'all' || g.cat === this.lobbyCat);
           return GAMES.some(match) ? '' : '<p class="muted" style="text-align:center">No games match. Try another word!</p>';
         })()}
         ${Object.entries(CATS).filter(([cat]) => (this.lobbyCat || 'all') === 'all' || cat === this.lobbyCat).map(([cat, label]) => {
           const q = (this.lobbyQ || '').trim().toLowerCase();
-          const list = GAMES.filter((g) => g.cat === cat && (!q || `${g.title} ${g.desc}`.toLowerCase().includes(q)));
+          const list = GAMES.filter((g) => g.cat === cat && (!this.solo || soloOK(g)) && (!q || `${g.title} ${g.desc}`.toLowerCase().includes(q)));
           return list.length ? `<h4 class="cat-head">${label} <span class="muted">${list.length}</span></h4><div class="game-grid">${list.map((g) => `
-          <button class="game-card" data-type="${g.type}" ${!host || n < g.min ? 'disabled' : ''}>
+          <button class="game-card" data-type="${g.type}" ${!host || (n < g.min && !g.bots) ? 'disabled' : ''}>
             <span class="emoji">${g.emoji}</span><span class="gt">${g.title}</span>
             <span class="gd">${g.desc}</span>
-            <span class="gp">${n < g.min ? `Needs ${g.min}+ players` : host ? `${this.touch ? 'Tap' : 'Click'} to ${g.settings ? 'set up' : 'start'} ▶` : `${g.min}+ players`}</span>
+            <span class="gp">${n < g.min && !g.bots ? `Needs ${g.min}+ players` : host ? `${this.touch ? 'Tap' : 'Click'} to ${g.settings ? 'set up' : 'start'} ▶` : `${g.min}+ players`}${!this.solo && g.min <= 1 ? ' · 🧍 solo OK' : ''}${g.bots ? ' · 🤖 vs computer' : ''}</span>
           </button>`).join('')}</div>` : '';
         }).join('')}
         <p class="credit">Created and developed by <b>Nitish Kumar</b></p>

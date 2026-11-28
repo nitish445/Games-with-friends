@@ -4,6 +4,16 @@ Real-time party games you play in the browser with friends. Create a room, share
 
 ## Games
 
+**🧍 Play solo** (no internet needed: everything runs on your device). Tap **Play solo** on the home page. Solo games also work with friends as a **score attack**: everyone gets the same tiles/pieces and the highest score wins. Your personal bests are saved on your device.
+
+| Game | How it works |
+|---|---|
+| 🔢 **2048** | Swipe to slide tiles; equal numbers merge. Aim for 2048 and beyond. |
+| 🐍 **Snake** | Eat apples, grow, speed up. Swipe, d-pad or arrow keys. |
+| 🧱 **Falling Blocks** | Stack falling shapes and clear lines; faster every 10 lines. Tap to rotate, swipe to move/drop. |
+| 🎵 **Memory Sequence** | Repeat a growing pattern of coloured lights and notes. |
+| 🧩 **Slide Puzzle** | 3×3, 4×4 or 5×5: slide tiles into order in the fewest moves. |
+
 **🎉 Party games**
 
 | Game | Players | How it works |

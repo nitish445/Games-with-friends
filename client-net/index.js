@@ -227,6 +227,28 @@ async function startHost() {
   return { socket: client, code };
 }
 
+// Solo: a private room that lives only in this tab. No network needed at all.
+function startLocal() {
+  const io = new HostIO();
+  const manager = new RoomManager(io, { customCode: true });
+  const client = new ClientSocket();
+  const local = new HostSocket(io, 'local-solo', (ev, data) => {
+    const copy = clone(data);
+    queueMicrotask(() => client.handle({ t: 'e', ev, data: copy }));
+  });
+  client.transmit = (msg) => {
+    const data = clone(msg.data);
+    const ack = msg.id ? (res) => { const r = clone(res); queueMicrotask(() => client.handle({ t: 'a', id: msg.id, res: r })); } : undefined;
+    queueMicrotask(() => local.receive(msg.ev, data, ack));
+  };
+  manager.handle(local);
+  client.connected = true;
+  client.isHost = true;
+  client.solo = true;
+  client.disconnect = () => { client.connected = false; local.close(); };
+  return { socket: client, code: randomCode() };
+}
+
 // Join a room: connect to the host's tab. Reconnects automatically if the link drops.
 async function joinHost(code) {
   let peer;
@@ -291,4 +313,4 @@ async function joinHost(code) {
 }
 
 // Peer + options are also used by the voice/video call module (in both server and peer-to-peer modes).
-window.Net = { startHost, joinHost, Peer, peerOptions, io: ioClient };
+window.Net = { startHost, startLocal, joinHost, Peer, peerOptions, io: ioClient };

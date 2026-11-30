@@ -21,6 +21,14 @@ Real-time party games you play in the browser with friends. Create a room, share
 | 🔤 **Jumble** | Unscramble words: animals, food, cities, things, sports. |
 | 🌍 **Flags & Capitals** | 80 countries: name the flag or pick the capital. |
 
+**🤖 Play against the computer** (solo or to fill empty seats with friends): pick **Computer players** in a game's settings.
+
+| Game | Computer |
+|---|---|
+| ♟️ Chess · 🔴 Checkers · ⚫ Reversi · 🟡 Connect Four · ❌ Tic-Tac-Toe | 😊 Easy / 🙂 Medium / 😈 Hard opponent (searches moves ahead; Hard Tic-Tac-Toe never loses). |
+| 🎲 Ludo · 🐍 Snakes & Ladders · 🂡 Teen Patti · 🃏 Rummy | Add 1–5 🤖 players (Raju, Pinky, Golu…). Ludo bots go for captures and safe squares; Teen Patti bots bet by hand strength (and sometimes bluff); Rummy bots arrange melds and declare. |
+| 🎯 Carrom | Alone = **practice**: clear the board in as few shots as you can. |
+
 **🎉 Party games**
 
 | Game | Players | How it works |

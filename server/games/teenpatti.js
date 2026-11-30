@@ -151,6 +151,26 @@ module.exports = {
     return { seats, chips: Object.fromEntries(seats.map((id) => [id, START_CHIPS])), hands: optNum(room, 'rounds', [5, 10, 20], 10), handNo: 0, dealer: -1, turn: 0, log: [], packed: {}, seen: {}, cards: {} };
   },
   start(room, g) { syncScores(room, g); deal(room, g); },
+  bots: true,
+  maxBots: 5,
+  // Computer player: plays blind for a while, looks, then bets by hand strength (with a little bluffing).
+  botAct(room, g) {
+    if (g.phase !== 'play') return;
+    const pid = g.seats[g.turn];
+    if (!room.isBot(pid) || g.packed[pid]) return;
+    const go = (type) => module.exports.action(room, g, pid, { type });
+    const left = inHand(g).length;
+    if (!g.seen[pid] && (g.stake >= 40 || Math.random() < 0.3)) return go('see');
+    const bet = g.stake * (g.seen[pid] ? 2 : 1);
+    if (g.chips[pid] < bet) return go(left === 2 ? 'show' : 'pack');
+    if (!g.seen[pid]) return go('chaal');
+    const [cat, top] = handValue(g.cards[pid]);
+    const bluff = Math.random() < 0.12;
+    if (cat === 0 && top < 10 && g.stake >= 20 && !bluff && Math.random() < 0.75) return go('pack');
+    if (left === 2 && (cat >= 1 || (top >= 11 && Math.random() < 0.4))) return go('show');
+    if ((cat >= 2 || bluff) && g.stake < MAX_STAKE && Math.random() < 0.5) return go('raise');
+    return go('chaal');
+  },
   leave(room, g, pid) {
     if (!g.seats.includes(pid) || g.phase === 'over') return;
     if (g.phase === 'play' && !g.packed[pid]) {

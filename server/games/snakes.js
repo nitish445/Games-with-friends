@@ -44,6 +44,11 @@ module.exports = {
     return { seats, turn: 0, phase: 'play', pos: Object.fromEntries(seats.map((id) => [id, 0])), last: null, rollId: 0 };
   },
   start: (room, g) => turns.startTimer(room, g),
+  bots: true,
+  maxBots: 5,
+  botAct(room, g) {
+    if (g.phase === 'play' && room.isBot(turns.current(g))) module.exports.action(room, g, turns.current(g), { type: 'roll' });
+  },
   leave(room, g, pid) {
     if (g.phase !== 'play') return;
     if (!turns.removeSeat(room, g, pid)) { turns.finish(room, g, TITLE); room.broadcast(); }

@@ -8,6 +8,9 @@
     rounds: (values, def, label = 'Rounds') => ({ key: 'rounds', label, type: 'choice', values, def }),
     lang: { key: 'lang', label: 'Language', type: 'choice', values: ['en', 'hi', 'mix'], labels: { en: 'English', hi: 'Hinglish', mix: 'Mix' }, def: 'en' },
     teams: { key: 'teams', label: 'Play in teams (🔴 Red vs 🔵 Blue)', type: 'bool' },
+    level: { key: 'level', label: '🤖 Computer level', type: 'choice', values: ['easy', 'medium', 'hard'], labels: { easy: '😊 Easy', medium: '🙂 Medium', hard: '😈 Hard' }, def: 'medium' },
+    // Computer players. In solo, defaults to enough to start the game.
+    bots: (max, soloDef = 1) => ({ key: 'bots', label: '🤖 Computer players', type: 'choice', values: Array.from({ length: max + 1 }, (_, i) => i), labels: { 0: 'None' }, def: 0, soloDef }),
   };
   const GAMES = [
     { cat: 'solo', type: 'daily', emoji: '🗓️', title: 'Daily Challenge', min: 1, desc: 'A new set every day, the same for everyone: today’s word, 5 jumbles and speed maths. Keep your streak and share your score!' },
@@ -86,7 +89,7 @@
     { cat: 'board', type: 'chess', emoji: '♟️', title: 'Chess', min: 2, desc: 'Full rules: castling, en passant, promotion, checkmate. Winner stays on for the next challenger.' },
     { cat: 'board', type: 'business', emoji: '🏙️', title: 'Business Board', min: 2, desc: 'Buy Indian cities, collect rent, build houses & hotels, make deals with friends. Richest after the last round wins!',
       settings: [S.rounds([15, 25, 40], 25)] },
-    { cat: 'board', type: 'carrom', emoji: '🎯', title: 'Carrom', min: 2, desc: 'Flick the striker! Real physics, 2–4 players, each from their own side. ⚪ 20, ⚫ 10, 🔴 queen 50 (cover her!).' },
+    { cat: 'board', type: 'carrom', emoji: '🎯', title: 'Carrom', min: 1, desc: 'Flick the striker! Real physics, 2–4 players, each from their own side. ⚪ 20, ⚫ 10, 🔴 queen 50 (cover her!). Alone = practice: clear the board in as few shots as you can.' },
     { cat: 'board', type: 'rummy', emoji: '🃏', title: 'Rummy', min: 2, desc: '13-card Indian Rummy: make sequences and sets, wild jokers, pure sequence rule, drop or declare. Auto-arrange helps!',
       settings: [S.rounds([1, 3, 5], 3, 'Deals')] },
     { cat: 'board', type: 'mines', emoji: '💣', title: 'Mine Battle', min: 1, desc: 'One shared minefield, take turns. Dig safe cells for points, flag mines to go again, and don’t go 💥!',
@@ -122,6 +125,17 @@
     { cat: 'quick', type: 'reflex', emoji: '⚡', title: 'Reflex', min: 1, desc: 'Wait for green, then tap! Fastest reactions win; jump early and you’re out.', settings: [S.rounds([3, 5, 10], 5)] },
     { cat: 'quick', type: 'rps', emoji: '✊', title: 'RPS Showdown', min: 2, desc: 'Everyone throws at once. Score a point for every player you beat.', settings: [S.rounds([3, 5, 10], 5)] },
   ];
+  // Games you can play against the computer: extra settings are added in front of their own.
+  const BOT_SETTINGS = {
+    chess: [S.level, S.bots(1)], checkers: [S.level, S.bots(1)], reversi: [S.level, S.bots(1)], tictactoe: [S.level, S.bots(1)], connect4: [S.level, S.bots(1)],
+    ludo: [S.bots(3, 3)], snakes: [S.bots(5, 2)], teenpatti: [S.bots(5, 3)], rummy: [S.bots(5, 2)],
+  };
+  GAMES.forEach((g) => {
+    if (!BOT_SETTINGS[g.type]) return;
+    g.bots = true;
+    g.desc += ' 🤖 Play vs computer too!';
+    g.settings = [...BOT_SETTINGS[g.type], ...(g.settings || [])];
+  });
   const CATS = { solo: '🧩 Solo & arcade', party: '🎉 Party games', board: '🎲 Board & card games', quick: '⚡ Quick games' };
   // Playable alone: one-player games, and games where 🤖 computer players fill the seats.
   const soloOK = (g) => g.min <= 1 || g.bots;
@@ -201,7 +215,10 @@
       const g = GAMES.find((x) => x.type === type);
       if (!g.settings?.length) return this.startGame(type, {});
       const saved = this.savedSettings(type);
-      const val = (f) => (f.key in saved ? saved[f.key] : f.def ?? (f.type === 'bool' ? false : ''));
+      const val = (f) => {
+        if (f.key === 'bots' && this.solo) return Math.max(Number(saved.bots) || 0, f.soloDef); // alone: always enough computer players
+        return f.key in saved ? saved[f.key] : f.def ?? (f.type === 'bool' ? false : '');
+      };
       const field = (f) => {
         if (f.type === 'choice') {
           return `<div class="set-field"><span>${f.label}</span><div class="seg" data-key="${f.key}">${f.values.map((v) => `

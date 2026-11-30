@@ -1,4 +1,5 @@
 const { makeDuel } = require('./duelkit');
+const AI = require('./ai');
 
 // Reversi: place a disc so it sandwiches a line of the opponent's discs, which flip to your colour.
 // No legal move = pass; when neither can move, most discs wins. Seat 0 = ⚫ (moves first), seat 1 = ⚪.
@@ -42,6 +43,7 @@ module.exports = makeDuel({
   title: 'Reversi',
   canPass: true,
   init, moves, play, outcome,
+  evaluate: AI.reversiEval(moves),
   same: (a, b) => a.at === Number(b?.at),
   view: (s) => ({ board: s.board, counts: [s.board.filter((x) => x === 0).length, s.board.filter((x) => x === 1).length] }),
 });

@@ -1,4 +1,5 @@
 const { shuffle } = require('./util');
+const AI = require('./ai');
 
 // Shared engine for 2-player board games with spectators and "winner stays on".
 // A game supplies: init() → state, moves(state, seat) → legal moves, play(state, seat, move) → { again? },
@@ -45,9 +46,16 @@ function makeDuel(spec) {
     }
   }
 
-  return {
+  const mod = {
     title: spec.title,
     minPlayers: 2,
+    bots: !!spec.evaluate,
+    maxBots: 1,
+    botAct(room, g) {
+      if (!spec.evaluate || g.result || g.seats.length < 2 || !room.isBot(g.seats[g.turn])) return;
+      const move = AI.duelBest(spec, g.state, g.turn, AI.levelOf(room), spec.evaluate);
+      if (move) mod.action(room, g, g.seats[g.turn], { type: 'move', move });
+    },
     create: (room) => ({ queue: shuffle(room.connectedIds()), roundNo: 0, seats: [] }),
     start(room, g) { newRound(room, g); },
     join(room, g, pid) { if (!g.queue.includes(pid)) g.queue.push(pid); if (g.seats.length < 2 && !g.result) newRound(room, g); },
@@ -81,6 +89,7 @@ function makeDuel(spec) {
       };
     },
   };
+  return mod;
 }
 
 module.exports = { makeDuel };

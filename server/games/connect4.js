@@ -1,10 +1,12 @@
 const { duelGame } = require('./duel');
+const AI = require('./ai');
 
 const COLS = 7;
 const ROWS = 6;
 const at = (b, r, c) => (r >= 0 && r < ROWS && c >= 0 && c < COLS ? b[r * COLS + c] : undefined);
 
 module.exports = duelGame({
+  ai: AI.c4Best,
   title: 'Connect Four',
   newBoard: () => Array(COLS * ROWS).fill(null),
   applyMove(board, { col }, seat) {

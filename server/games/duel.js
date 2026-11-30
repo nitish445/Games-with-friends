@@ -1,6 +1,8 @@
 // Shared logic for 1v1 board games. With more than two players in the room it runs
 // "winner stays on": the loser goes to the back of the queue and the next player steps in.
-function duelGame({ title, newBoard, applyMove }) {
+const AI = require('./ai');
+
+function duelGame({ title, newBoard, applyMove, ai }) {
   const connectedQueue = (room, g) => g.queue.filter((id) => room.player(id)?.connected);
 
   function seat(room, g) {
@@ -26,9 +28,17 @@ function duelGame({ title, newBoard, applyMove }) {
     }
   }
 
-  return {
+  const mod = {
     title,
     minPlayers: 2,
+    bots: !!ai,
+    maxBots: 1,
+    // The computer moves when it's its turn (it never presses "Next game"; that's the human's call).
+    botAct(room, g) {
+      if (!ai || g.result || g.seats.length < 2 || !room.isBot(g.seats[g.turn])) return;
+      const data = ai(g.board, g.turn, AI.levelOf(room));
+      if (data) mod.action(room, g, g.seats[g.turn], { type: 'move', ...data });
+    },
 
     create(room) {
       const g = { queue: room.connectedIds(), starter: 0, roundNo: 0 };
@@ -80,6 +90,7 @@ function duelGame({ title, newBoard, applyMove }) {
       };
     },
   };
+  return mod;
 }
 
 module.exports = { duelGame };

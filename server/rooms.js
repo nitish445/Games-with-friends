@@ -4,6 +4,7 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const COLORS = ['#ff6b6b', '#4dabf7', '#51cf66', '#fcc419', '#cc5de8', '#ff922b', '#20c997', '#f06595', '#748ffc', '#94d82d', '#22b8cf', '#e64980'];
 const MAX_PLAYERS = 12;
 const RECONNECT_GRACE_MS = 30_000;
+const BOT_NAMES = ['Raju', 'Pinky', 'Golu', 'Chintu', 'Munni', 'Bablu', 'Tinku', 'Guddu'];
 
 const clean = (s, max) => String(s ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, max);
 
@@ -23,7 +24,35 @@ class Room {
   }
 
   player(id) { return this.players.find((p) => p.id === id); }
-  connected() { return this.players.filter((p) => p.connected); }
+  // 🤖 Computer players only count in games that support them (game module has `bots`).
+  connected() { return this.players.filter((p) => p.connected && (!p.bot || this.botsOk)); }
+  humans() { return this.players.filter((p) => p.connected && !p.bot); }
+  isBot(id) { return !!this.player(id)?.bot; }
+
+  // Make sure exactly n computer players sit in the room.
+  syncBots(n) {
+    const bots = this.players.filter((p) => p.bot);
+    bots.slice(n).forEach((b) => { this.players = this.players.filter((p) => p !== b); });
+    const used = new Set(this.players.map((x) => x.color));
+    for (let k = bots.length; k < n && this.players.length < MAX_PLAYERS; k++) {
+      const name = BOT_NAMES.find((x) => !this.players.some((p) => p.name === `🤖 ${x}`)) || `Bot ${k + 1}`;
+      const color = COLORS.find((c) => !used.has(c)) || COLORS[k % COLORS.length];
+      used.add(color);
+      this.players.push({ id: `bot-${Math.random().toString(36).slice(2, 9)}`, name: `🤖 ${name}`, color, score: 0, connected: true, bot: true });
+    }
+  }
+
+  // After every update, give computer players a moment and then let them act (one action at a time).
+  scheduleBots() {
+    const mod = this.module();
+    clearTimeout(this.botTimer);
+    if (!this.game || !mod?.botAct || !this.botsOk || !this.players.some((p) => p.bot)) return;
+    const game = this.game;
+    this.botTimer = setTimeout(() => {
+      if (game !== this.game) return;
+      try { mod.botAct(this, game); } catch (err) { console.error(`[${this.code}] bot error`, err); }
+    }, 700 + Math.random() * 700);
+  }
   connectedIds() { return this.connected().map((p) => p.id); }
   name(id) { return this.player(id)?.name ?? 'Someone'; }
 
@@ -94,12 +123,19 @@ class Room {
     });
   }
 
-  broadcast() { this.connected().forEach((p) => this.emitTo(p.id, 'room:state', this.view(p.id))); }
+  broadcast() {
+    this.humans().forEach((p) => this.emitTo(p.id, 'room:state', this.view(p.id)));
+    this.scheduleBots();
+  }
 
   startGame(type, opts = {}) {
     const mod = games[type];
     if (!mod) return 'Unknown game';
-    if (this.connected().length < mod.minPlayers) return `${mod.title} needs at least ${mod.minPlayers} players`;
+    // Computer players: games that support them take the host's chosen number; other games drop them.
+    const wantBots = mod.bots ? Math.max(0, Math.min(mod.maxBots || 5, Math.floor(Number(opts?.bots) || 0))) : 0;
+    this.syncBots(wantBots);
+    this.botsOk = !!mod.bots;
+    if (this.connected().length < mod.minPlayers) return `${mod.title} needs at least ${mod.minPlayers} players${mod.bots ? ' (add 🤖 computer players in the settings)' : ''}`;
     // Settings are plain short values; each game validates the ones it uses.
     const clean = {};
     if (opts && typeof opts === 'object') {
@@ -126,6 +162,7 @@ class Room {
   }
 
   stopGame() {
+    clearTimeout(this.botTimer);
     this.bankGame();
     this.clearTimers();
     this.gameType = null;
@@ -135,7 +172,7 @@ class Room {
 
   pickNewHost() {
     if (this.player(this.hostId)?.connected) return;
-    const next = this.connected()[0];
+    const next = this.humans()[0];
     if (next && next.id !== this.hostId) {
       this.hostId = next.id;
       this.system(`👑 ${next.name} is now the host`);
@@ -150,7 +187,7 @@ class Room {
     const mod = this.module();
     if (mod?.leave && this.game) mod.leave(this, this.game, id);
     this.pickNewHost();
-    if (this.players.length === 0) { this.clearTimers(); this.onEmpty(this); return; }
+    if (!this.players.some((x) => !x.bot)) { clearTimeout(this.botTimer); this.players = []; this.clearTimers(); this.onEmpty(this); return; }
     this.broadcast();
   }
 }

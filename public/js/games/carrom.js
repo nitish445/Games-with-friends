@@ -148,7 +148,7 @@
       const statusEl = el.querySelector('[data-status]');
       const info = () => {
         const L = g.lastGain;
-        statusEl.innerHTML = `${myTurn() ? '<span class="you">Your shot!</span>' : `${app.pname(g.seats[g.turn])}’s shot`} ${app.timer(g.endsAt)} · ⚪ ${g.left.w} ⚫ ${g.left.b}${g.left.q ? ' 🔴 1' : ''}`;
+        statusEl.innerHTML = `${g.practice ? `🎯 Practice · shot ${g.shots + 1} · ` : ''}${myTurn() ? '<span class="you">Your shot!</span>' : `${app.pname(g.seats[g.turn])}’s shot`} ${app.timer(g.endsAt)} · ⚪ ${g.left.w} ⚫ ${g.left.b}${g.left.q ? ' 🔴 1' : ''}`;
         const ctl = el.querySelector('[data-controls]');
         const wasHidden = ctl.classList.contains('hidden');
         ctl.classList.toggle('hidden', !myTurn());

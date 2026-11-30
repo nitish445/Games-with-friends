@@ -54,6 +54,7 @@ function shoot(room, g, pid, t, vx, vy) {
   const striker = { id: 's', kind: 's', x, y, vx, vy, r: P.STRIKER_R, m: 2.4, in: false };
   const res = P.simulate([...before, striker]);
   g.shotNo++;
+  g.shots = (g.shots || 0) + 1;
   // Clients replay the shot from exactly these numbers.
   g.shot = { no: g.shotNo, by: pid, before: [...before, { ...striker }], pocketed: res.pocketed };
   g.pieces = res.pieces.filter((p) => p.id !== 's');
@@ -87,7 +88,8 @@ function shoot(room, g, pid, t, vx, vy) {
     room.clearTimers();
     g.phase = 'over';
     g.results = standings(room);
-    room.system(`🏆 ${g.results[0]?.name} wins Carrom!`, 'good');
+    if (g.seats.length === 1) room.system(`🎯 Board cleared in ${g.shots} shots!`, 'good');
+    else room.system(`🏆 ${g.results[0]?.name} wins Carrom!`, 'good');
     return;
   }
   if (!foul && coins.length) { g.notes.push('🎯 Another shot!'); startTurn(room, g); } else nextPlayer(room, g);
@@ -95,7 +97,7 @@ function shoot(room, g, pid, t, vx, vy) {
 
 module.exports = {
   title: 'Carrom',
-  minPlayers: 2,
+  minPlayers: 1, // alone = practice: clear the board in as few shots as you can
   check: (room) => (room.connectedIds().length > 4 ? 'Carrom is for 2–4 players.' : null),
   create(room) {
     const seats = shuffle(room.connectedIds()).slice(0, 4);
@@ -122,7 +124,7 @@ module.exports = {
     return {
       phase: g.phase, seats: g.seats, sides: g.sides, turn: g.turn, mySeat: seat, mySide: seat >= 0 ? g.sides[seat] : 0,
       pieces: g.pieces.map((p) => ({ id: p.id, kind: p.kind, x: p.x, y: p.y, in: p.in })), shot: g.shot, notes: g.notes,
-      queenPending: g.queenPending, lastGain: g.lastGain || null, endsAt: g.endsAt, results: g.results || null,
+      queenPending: g.queenPending, lastGain: g.lastGain || null, shots: g.shots || 0, practice: g.seats.length === 1, endsAt: g.endsAt, results: g.results || null,
       left: { w: g.pieces.filter((p) => p.kind === 'w' && !p.in).length, b: g.pieces.filter((p) => p.kind === 'b' && !p.in).length, q: g.pieces.some((p) => p.kind === 'q' && !p.in) },
     };
   },

@@ -230,6 +230,38 @@ module.exports = {
   minPlayers: 2,
   solve, kindOf, scoreGroups,
   check: (room) => (room.connectedIds().length > 6 ? 'Rummy is for 2–6 players.' : null),
+  bots: true,
+  maxBots: 5,
+  // Computer player: take the open card only if it helps, throw the card that leaves the fewest points, declare when valid.
+  botAct(room, g) {
+    if (g.phase !== 'play') return;
+    const pid = g.seats[g.turn];
+    if (!room.isBot(pid) || g.status[pid] !== 'in') return;
+    const act = (data) => module.exports.action(room, g, pid, data);
+    const hand = g.hands[pid].flat();
+    const bestWithout = (cards) => {
+      let best = null;
+      for (const c of cards) {
+        const rest = cards.filter((x) => x !== c);
+        const r = solve(rest, g.wild);
+        // Prefer keeping jokers; among equals throw the highest-value card.
+        const key = r.pts * 100 - value(c, g.wild) + (isJoker(c, g.wild) ? 1e6 : 0);
+        if (!best || key < best.key) best = { key, card: c, res: r };
+      }
+      return best;
+    };
+    if (!g.hasDrawn) {
+      const top = g.open[g.open.length - 1];
+      const now = solve(hand, g.wild).pts;
+      const canOpen = top && !(isJoker(top, g.wild) && g.drawn[pid]);
+      const withOpen = canOpen ? bestWithout([...hand, top]) : null;
+      return act({ type: 'draw', from: withOpen && (withOpen.res.pts < now - 4 || isJoker(top, g.wild)) && withOpen.card.id !== top.id ? 'open' : 'closed' });
+    }
+    const pickc = bestWithout(hand);
+    g.hands[pid] = pickc.res.groups.concat([[pickc.card]]); // keep the bot's hand tidy for the reveal
+    if (pickc.res.valid) return act({ type: 'declare', card: pickc.card.id });
+    return act({ type: 'discard', card: pickc.card.id });
+  },
   create: (room) => ({ order: shuffle(room.connectedIds()).slice(0, 6), deal: 1, deals: optNum(room, 'rounds', [1, 3, 5], 3), dropPts: {} }),
   start(room, g) { deal(room, g); room.broadcast(); },
   leave(room, g, pid) {

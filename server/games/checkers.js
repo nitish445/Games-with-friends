@@ -1,4 +1,5 @@
 const { makeDuel } = require('./duelkit');
+const AI = require('./ai');
 
 // Checkers (English draughts) on an 8×8 board. Seat 0 (🔴) starts at the bottom and moves up.
 // Captures are compulsory; a capturing piece keeps jumping while it can; reaching the far row crowns a king.
@@ -71,6 +72,7 @@ function outcome(s, turn) {
 module.exports = makeDuel({
   title: 'Checkers',
   init, moves, play, outcome,
+  evaluate: AI.checkersEval,
   same: (a, b) => a.from === Number(b?.from) && a.to === Number(b?.to),
   view: (s) => ({ board: s.board, chain: s.chain }),
 });

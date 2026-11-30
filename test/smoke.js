@@ -958,6 +958,49 @@ async function until(fn, label, ms = 3000) {
     await until(() => a.state.game.phase === 'reveal', 'flags reveal');
     assert.strictEqual(a.state.game.gains[a.pid], 5, 'right capital, first = 5'); }
 
+  // --- Computer players: one human alone in a room
+  { const z = client(url, 'Zed');
+    await new Promise((r) => z.s.on('connect', r));
+    await z.emit('room:create', { name: 'Zed', pid: z.pid });
+    const zstart = async (type, opts) => { const res = await z.emit('game:start', { type, opts }); assert.ok(!res?.error, `${type}: ${res?.error}`); await until(() => z.state.gameType === type && z.state.game, `${type} vs bots`); };
+    assert.ok((await z.emit('game:start', { type: 'chess', opts: {} }))?.error, 'chess alone without bots is refused');
+    // Chess vs computer: we play e4, it answers.
+    await zstart('chess', { bots: 1, level: 'medium' });
+    assert.strictEqual(z.state.players.filter((p) => p.name.startsWith('🤖')).length, 1, 'one computer player joined');
+    const meWhite = z.state.game.seats[0] === z.pid;
+    if (meWhite) z.act({ type: 'move', from: 52, to: 36 });
+    await until(() => z.state.game.toMove === (meWhite ? 'w' : 'b') && z.state.game.last, 'computer replied', 6000);
+    // Tic-Tac-Toe hard: the computer never loses; just check it moves.
+    await zstart('tictactoe', { bots: 1, level: 'hard' });
+    if (z.state.game.seats[z.state.game.turn] === z.pid) z.act({ type: 'move', cell: 4 });
+    await until(() => z.state.game.board.filter((x) => x !== null).length >= (z.state.game.seats[0] === z.pid ? 2 : 1), 'ttt bot moved', 5000);
+    // Ludo with 3 computer players: they roll and move on their own.
+    await zstart('ludo', { bots: 3 });
+    assert.strictEqual(z.state.game.seats.length, 4);
+    if (z.state.game.seats[z.state.game.turn] === z.pid) { z.act({ type: 'roll' }); await wait(1500); }
+    await until(() => z.state.game.lastRoll && z.state.game.seats[z.state.game.turn] === z.pid || z.state.game.lastMove, 'ludo bots played', 15000);
+    // Teen Patti & Rummy with computer players: they take turns until it's ours.
+    await zstart('teenpatti', { bots: 3, rounds: 5 });
+    for (let k = 0; k < 40 && !z.state.game.log.some((l) => l.includes('🤖')); k++) {
+      if (z.state.game.seats[z.state.game.turn] === z.pid && z.state.game.phase === 'play') z.act({ type: 'chaal' });
+      await wait(250);
+    }
+    assert.ok(z.state.game.log.some((l) => l.includes('🤖')), 'teen patti bot acted');
+    await zstart('rummy', { bots: 2, rounds: 1 });
+    for (let k = 0; k < 80 && !(z.state.game.last && z.state.game.last.pid !== z.pid); k++) {
+      const rg = z.state.game;
+      if (rg.phase === 'play' && rg.seats[rg.turn] === z.pid) {
+        if (!rg.hasDrawn) z.act({ type: 'draw', from: 'closed' });
+        else z.act({ type: 'discard', card: rg.hand.flatMap((x) => x.cards)[0].id });
+      }
+      await wait(250);
+    }
+    assert.ok(z.state.game.last && z.state.game.last.pid !== z.pid, 'rummy bot discarded');
+    // A game without computer support drops them.
+    await zstart('g2048', {});
+    assert.ok(!z.state.players.some((p) => p.name.startsWith('🤖')), 'bots removed for other games');
+    z.s.emit('room:leave'); z.s.disconnect(); }
+
   // --- Imposter
   await a.emit('game:start', 'imposter');
   await until(() => [a, b, c].every((p) => p.state.gameType === 'imposter' && p.state.game?.phase === 'clue'), 'imposter clue');

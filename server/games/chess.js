@@ -1,4 +1,5 @@
 const { shuffle } = require('./util');
+const AI = require('./ai');
 
 // Chess with full rules: castling, en passant, promotion, check, checkmate, stalemate, insufficient material,
 // and the 50-move rule. Two players; everyone else watches. "Winner stays on" like the other duel games:
@@ -168,7 +169,16 @@ function finish(room, g, result) {
 module.exports = {
   title: 'Chess',
   minPlayers: 2,
-  legal, apply, START,
+  legal, apply, attacked, START,
+  bots: true,
+  maxBots: 1,
+  botAct(room, g) {
+    if (g.result || g.seats.length < 2) return;
+    const id = g.seats[g.state.toMove === 'w' ? 0 : 1];
+    if (!room.isBot(id)) return;
+    const m = AI.chessBest(module.exports, g.state, AI.levelOf(room));
+    if (m) module.exports.action(room, g, id, { type: 'move', from: m.from, to: m.to, promo: 'Q' });
+  },
   create: (room) => ({ queue: shuffle(room.connectedIds()), roundNo: 0 }),
   start(room, g) { newRound(room, g); },
   join(room, g, pid) { if (!g.queue.includes(pid)) g.queue.push(pid); if (g.seats.length < 2 && !g.result) newRound(room, g); },

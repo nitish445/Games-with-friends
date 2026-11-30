@@ -143,6 +143,38 @@ module.exports = {
     };
   },
   start: (room, g) => turns.startTimer(room, g),
+  bots: true,
+  maxBots: 3,
+  // Computer player: roll, then prefer a capture, getting home, bringing a token out, escaping danger, then the furthest token.
+  botAct(room, g) {
+    if (g.phase !== 'play' || g.waiting) return;
+    const pid = turns.current(g);
+    if (!room.isBot(pid)) return;
+    if (g.roll === null) return module.exports.action(room, g, pid, { type: 'roll' });
+    const ms = legalMoves(g, pid, g.roll);
+    if (!ms.length) return;
+    const color = g.colors[pid];
+    const enemyAt = (sq) => g.seats.some((o) => o !== pid && g.tokens[o].some((st) => st >= 0 && st <= 50 && trackIndex(g.colors[o], st) === sq));
+    const threatened = (sq) => !SAFE.has(sq) && g.seats.some((o) => o !== pid && g.tokens[o].some((st) => {
+      if (st < 0 || st > 50) return false;
+      const d = (sq - trackIndex(g.colors[o], st) + 52) % 52;
+      return d >= 1 && d <= 6;
+    }));
+    const score = (i) => {
+      const from = g.tokens[pid][i], to = from === -1 ? 0 : from + g.roll;
+      const sq = to <= 50 ? trackIndex(color, to) : null;
+      let v = to;
+      if (sq !== null && !SAFE.has(sq) && enemyAt(sq)) v += 100;
+      if (to === 56) v += 80;
+      if (from === -1) v += 60;
+      if (from >= 0 && from <= 50 && threatened(trackIndex(color, from))) v += 30;
+      if (sq !== null && threatened(sq)) v -= 25;
+      if (sq !== null && SAFE.has(sq)) v += 10;
+      return v + Math.random() * 3;
+    };
+    const best = ms.reduce((a, b) => (score(b) > score(a) ? b : a));
+    module.exports.action(room, g, pid, { type: 'move', token: best });
+  },
   leave(room, g, pid) {
     if (g.phase !== 'play' || !g.seats.includes(pid)) return;
     const wasTurn = turns.current(g) === pid;

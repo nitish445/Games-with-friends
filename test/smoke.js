@@ -476,16 +476,26 @@ async function until(fn, label, ms = 3000) {
   assert.strictEqual(a.state.game.picks[c.pid], 'b');
   assert.strictEqual(score(a), 1); assert.strictEqual(score(c), 0, 'minority gets nothing');
 
-  // --- Emoji Guess (answer via chat)
-  await start('emoji', { pack: 'Hollywood' });
-  const emojiAnswer = (() => { const g0 = a.state.game; return g0.answer; })();
-  assert.ok(/_/.test(emojiAnswer), 'answer masked');
-  // find the real answer from the server module by puzzle
-  const { EMOJI } = require('../server/games/more-content');
-  const real = EMOJI.Hollywood.find((e) => e[0] === a.state.game.puzzle)[1];
-  b.s.emit('chat', real.toLowerCase());
-  await until(() => b.state.game.knows, 'emoji solved');
-  assert.ok(score(b) >= 100);
+  // --- Emoji Guess: typing mode (in game and in chat) and easy 4-choice mode
+  { const { EMOJI } = require('../server/games/emoji-content');
+    const realOf = (g0) => EMOJI[g0.category].find((e) => e[0] === g0.puzzle);
+    await start('emoji', { pack: 'Words', mode: 'type' });
+    assert.ok(/_/.test(a.state.game.answer), 'answer masked');
+    assert.strictEqual(a.state.game.hint, null, 'written hint comes later');
+    const real = realOf(a.state.game);
+    b.s.emit('chat', real[1].toLowerCase());
+    await until(() => b.state.game.knows, 'emoji solved via chat');
+    c.act({ type: 'guess', text: real[1].slice(0, -1) }); // one letter missing still counts
+    await until(() => c.state.game.knows, 'emoji solved in game with a typo');
+    assert.ok(score(b) >= 300 && score(c) > 0);
+    await start('emoji', { pack: 'Food', mode: 'choices' });
+    const q = a.state.game;
+    assert.strictEqual(q.options.length, 4);
+    const right = realOf(q)[1];
+    a.act({ type: 'pick', value: right });
+    b.act({ type: 'pick', value: q.options.find((o) => o !== right) });
+    await until(() => a.state.game.knows && b.state.game.myPick, 'picked');
+    assert.ok(!b.state.game.knows, 'wrong pick does not solve'); }
 
   // --- Hangman
   await start('hangman', { rounds: 3 });

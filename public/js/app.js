@@ -23,6 +23,12 @@
     { cat: 'solo', type: 'jumble', emoji: '🔤', title: 'Jumble', min: 1, desc: 'Unscramble the word before time runs out: animals, food, cities, sports and more.', settings: [S.rounds([10, 15, 20], 10)] },
     { cat: 'solo', type: 'flags', emoji: '🌍', title: 'Flags & Capitals', min: 1, desc: 'Name the country from its flag, or pick its capital. 80 countries.',
       settings: [S.rounds([10, 15, 20], 10), { key: 'mode', label: 'Questions', type: 'choice', values: ['mix', 'flag', 'capital'], labels: { mix: 'Mix', flag: 'Flags', capital: 'Capitals' }, def: 'mix' }] },
+    { cat: 'solo', type: 'solitaire', emoji: '🂡', title: 'Solitaire', min: 1, desc: 'Classic patience: build the four suits from Ace to King. Tap a card and it moves itself!',
+      settings: [{ key: 'variant', label: 'Draw', type: 'choice', values: ['1', '3'], labels: { 1: 'Draw 1 (easier)', 3: 'Draw 3 (classic)' }, def: '1' }] },
+    { cat: 'solo', type: 'minesweeper', emoji: '💣', title: 'Minesweeper', min: 1, desc: 'Clear the field without hitting a mine. Numbers tell you how many mines are next door.',
+      settings: [{ key: 'variant', label: 'Level', type: 'choice', values: ['easy', 'medium', 'hard'], labels: { easy: 'Easy 9×9', medium: 'Medium 12×12', hard: 'Hard 14×14' }, def: 'easy' }] },
+    { cat: 'solo', type: 'fruit', emoji: '🍉', title: 'Fruit Slice', min: 1, desc: 'Swipe to slice flying fruit, combo for bonus points, and never touch a 💣!' },
+    { cat: 'solo', type: 'dhol', emoji: '🥁', title: 'Tap Tap Dhol', min: 1, desc: 'Rhythm game: tap DHA, GE, NA, TIN as the beats hit the line. Build a combo!' },
     { cat: 'solo', type: 'g2048', emoji: '🔢', title: '2048', min: 1, desc: 'Swipe to slide tiles; equal numbers merge. Can you make 2048? With friends: same tiles, highest score wins.' },
     { cat: 'solo', type: 'snake', emoji: '🐍', title: 'Snake', min: 1, desc: 'Eat apples, grow longer, get faster. Don’t bite yourself!' },
     { cat: 'solo', type: 'blocks', emoji: '🧱', title: 'Falling Blocks', min: 1, desc: 'Stack the falling shapes and clear full lines. It speeds up every 10 lines.' },
@@ -76,8 +82,11 @@
     { cat: 'party', type: 'songguess', emoji: '🎵', title: 'Song Guess', min: 1, desc: 'Name the Bollywood song from emoji clues, then the film, year and singers. Guess early for more points!',
       settings: [S.rounds([5, 10, 15], 10), { key: 'era', label: 'Songs', type: 'choice', values: ['all', 'classic', 'modern'], labels: { all: 'All', classic: 'Before 2005', modern: '2005 onwards' }, def: 'all' }] },
     { cat: 'party', type: 'ladder', emoji: '💰', title: 'Kaun Banega Champion', min: 1, desc: 'Everyone climbs the ₹1 crore question ladder together. 50:50, audience poll, or walk away with your winnings!' },
-    { cat: 'party', type: 'emoji', emoji: '😀', title: 'Emoji Guess', min: 1, desc: 'Decode emoji puzzles: 🚂🇨🇭💑 = ? Bollywood, Hollywood and phrases. Guess in chat!',
-      settings: [S.rounds([5, 10, 15], 10), { key: 'pack', label: 'Puzzles', type: 'choice', values: ['all', 'Bollywood', 'Hollywood', 'Phrases'], labels: { all: 'Everything' }, def: 'all' }] },
+    { cat: 'party', type: 'emoji', emoji: '😀', title: 'Emoji Guess', min: 1, desc: 'Decode emoji puzzles: ☀️👓 = Sunglasses! Movies, food, places, word combos & phrases, with hints that unlock as you go.',
+      settings: [
+        { key: 'mode', label: 'How to answer', type: 'choice', values: ['choices', 'type'], labels: { choices: '👆 Pick from 4 (easy)', type: '⌨️ Type it (harder)' }, def: 'choices' },
+        { key: 'pack', label: 'Puzzles', type: 'choice', values: ['all', 'Words', 'Food', 'Places', 'Bollywood', 'Hollywood', 'Phrases'], labels: { all: 'Everything', Words: 'Word combos' }, def: 'all' },
+        S.rounds([5, 10, 15], 10)] },
     { cat: 'party', type: 'neverhave', emoji: '🙋', title: 'Never Have I Ever', min: 2, desc: 'Answer secretly, then the big reveal: who has done it? 👀',
       settings: [S.rounds([8, 12, 20], 12), S.lang] },
     { cat: 'party', type: 'mostlikely', emoji: '👉', title: 'Most Likely To', min: 3, desc: 'Who’s most likely to…? Vote for a friend and score by matching the crowd.',
@@ -608,7 +617,7 @@
     render(st) {
       this.state = st;
       // Solo: hide the chat box unless this game is played by typing guesses in chat.
-      document.body.classList.toggle('chat-game', ['emoji', 'songguess', 'scribble', 'charades'].includes(st.gameType));
+      document.body.classList.toggle('chat-game', ['songguess', 'scribble', 'charades'].includes(st.gameType));
       Call.onState();
       $('#roomCode').textContent = st.code;
       const title = GAMES.find((g) => g.type === st.gameType)?.title;

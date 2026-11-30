@@ -87,16 +87,45 @@
   // ---------- Emoji Guess ----------
   (() => {
     let app, el;
+    const CAT = { Bollywood: '🎬 Bollywood movie', Hollywood: '🍿 Hollywood movie', Food: '🍲 Food & drink', Words: '🧩 Word combo', Places: '🌍 Place', Phrases: '💬 Phrase' };
     App.registerGame('emoji', {
-      mount(c, a) { app = a; el = c; },
-      tag: (g, id) => (g?.solved?.includes(id) && g.phase !== 'over' ? '✅ got it' : ''),
+      mount(c, a) { app = a; el = c; el.dataset.key = ''; },
+      tag: (g, id) => (g?.phase === 'over' ? '' : g?.solved?.includes(id) ? '✅ got it' : g?.picks?.[id] ? '❌' : ''),
       update(g) {
-        if (g.phase === 'over') { el.innerHTML = app.resultsHtml(g.results, '🏆 Emoji masters'); app.bindResults(el); return; }
-        const spaced = (t) => app.esc(t).replace(/ /g, '&nbsp;&nbsp;&nbsp;');
-        el.innerHTML = `<div class="emj"><p class="status">${app.esc(g.category)} · ${g.round}/${g.rounds} ${g.phase === 'guess' ? app.timer(g.endsAt) : ''}</p>
+        if (g.phase === 'over') { el.dataset.key = ''; el.innerHTML = app.resultsHtml(g.results, '🏆 Emoji masters'); app.bindResults(el); return; }
+        const rev = g.phase === 'reveal';
+        const mask = g.knows ? `<div class="eg-ans got"><small>${rev ? 'It was' : 'You got it! 🎉'}</small>${app.esc(g.answer)}</div>`
+          : `<div class="eg-ans">${g.answer.split(' ').map((w) => `<span class="eg-word">${[...w].map((ch) => `<i class="${ch === '_' ? '' : 'on'}">${ch === '_' ? '' : app.esc(ch)}</i>`).join('')}</span>`).join('')}</div>`;
+        const hintLine = g.hint ? `<div class="eg-hint">💡 ${app.esc(g.hint)}</div>`
+          : `<div class="eg-hint wait">💡 Hint unlocks in ${app.timer(g.nextHintAt)}</div>`;
+        const opts = g.mode === 'choices' ? `<div class="eg-opts">${g.options.map((o) => {
+          const cls = [g.myPick === o ? 'on' : '', (rev || g.knows) && o === (g.knows ? g.answer : '') ? 'right' : '', g.myPick === o && !g.solved.includes(app.pid) ? 'wrong' : ''].join(' ');
+          return `<button class="eg-opt ${cls}" data-o="${app.esc(o)}" ${g.myPick || g.knows || rev ? 'disabled' : ''}>${app.esc(o)}</button>`;
+        }).join('')}</div>` : '';
+        const typing = g.mode === 'type' && !g.knows && !rev;
+        const status = `${g.knows ? '' : g.myPick ? '❌ Not that one, wait for the next puzzle' : g.near === 'close' ? '🔥 So close! Check the spelling' : g.near === 'no' ? '❌ Not quite, keep trying' : ''}`;
+        // Keep the typing box (and what you typed) when others' updates arrive.
+        const key = `${g.round}${g.phase}${g.knows}${typing}`;
+        if (typing && el.dataset.key === key) {
+          el.querySelector('[data-dyn]').innerHTML = `${hintLine}${mask}<p class="status eg-st">${status}</p>`;
+          return;
+        }
+        el.dataset.key = key;
+        el.innerHTML = `<div class="eg">
+          <p class="status">${CAT[g.category] || app.esc(g.category)} · ${g.round}/${g.rounds} ${g.phase === 'guess' ? app.timer(g.endsAt) : ''} ${!g.knows && !rev ? `· worth <b class="you">${g.points}+</b>` : ''}</p>
           <div class="emj-puzzle" data-k="${g.round}">${g.puzzle}</div>
-          <div class="ch-title ${g.knows ? 'got' : 'mask'}">${g.knows ? `<small>${g.phase === 'reveal' ? 'It was' : 'You got it! 🎉'}</small>${app.esc(g.answer)}` : `<small>Type your guess in the chat 👇</small>${spaced(g.answer)}`}</div>
+          <p class="muted eg-len">${g.words.length} word${g.words.length > 1 ? 's' : ''} · ${g.words.join(' + ')} letters</p>
+          <div data-dyn>${hintLine}${g.mode === 'type' ? mask : ''}<p class="status eg-st">${status}</p></div>
+          ${opts}${g.mode === 'choices' ? `<div class="eg-small">${mask}</div>` : ''}
+          ${typing ? '<form class="row-input" data-form><input data-guess autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type your answer…" /><button class="btn primary">Guess</button></form>' : ''}
           ${g.solved.length ? `<p class="muted" style="text-align:center">✅ ${g.solved.map((id) => app.pname(id)).join(', ')}</p>` : ''}</div>`;
+        el.querySelectorAll('[data-o]').forEach((b) => (b.onclick = () => { app.action({ type: 'pick', value: b.dataset.o }); Sfx.play('pop'); }));
+        const f = el.querySelector('[data-form]');
+        if (f) {
+          const inp = f.querySelector('[data-guess]');
+          if (!App.touch) inp.focus();
+          f.onsubmit = (e) => { e.preventDefault(); const t = inp.value.trim(); if (t) { app.action({ type: 'guess', text: t }); inp.select(); } };
+        }
       },
     });
   })();

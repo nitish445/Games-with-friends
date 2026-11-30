@@ -4,6 +4,10 @@ const { makeArcade } = require('./arcade');
 const s2 = require('./solo2');
 
 module.exports = {
+  solitaire: makeArcade({ title: 'Solitaire', variants: ['1', '3'] }),
+  minesweeper: makeArcade({ title: 'Minesweeper', variants: ['easy', 'medium', 'hard'] }),
+  dhol: makeArcade({ title: 'Tap Tap Dhol' }),
+  fruit: makeArcade({ title: 'Fruit Slice' }),
   shabd: s2.shabd,
   jumble: s2.jumble,
   flags: s2.flags,

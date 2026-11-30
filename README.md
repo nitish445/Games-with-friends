@@ -20,6 +20,10 @@ Real-time party games you play in the browser with friends. Create a room, share
 | 🖼️ **Nonogram** | Shade squares using the number clues to reveal a hidden picture (10×10) or a quick 5×5. |
 | 🔤 **Jumble** | Unscramble words: animals, food, cities, things, sports. |
 | 🌍 **Flags & Capitals** | 80 countries: name the flag or pick the capital. |
+| 🂡 **Solitaire** | Klondike patience, draw 1 or 3. Tap a card and it moves to the best spot; undo and auto-finish. |
+| 💣 **Minesweeper** | Classic 9×9 / 12×12 / 14×14. First tap is always safe; long-press to flag, tap a number to clear around it. |
+| 🍉 **Fruit Slice** | Swipe through flying fruit for points and combos; slicing a 💣 or dropping 3 fruits ends the game. |
+| 🥁 **Tap Tap Dhol** | Rhythm game: tap DHA / GE / NA / TIN (or D F J K) as beats reach the line; perfect hits and combos score more. |
 
 **🤖 Play against the computer** (solo or to fill empty seats with friends): pick **Computer players** in a game's settings.
 
@@ -54,7 +58,7 @@ Real-time party games you play in the browser with friends. Create a room, share
 | 🕵️‍♀️ **Spy Words** | 4–12 | 🔴 vs 🔵 teams. Each spymaster sees which of 25 words are their agents and gives a one-word clue + number; teammates tap words. Find all your agents first, and don't touch the assassin 💀. |
 | 🤞 **Two Truths & a Lie** | 3–12 | Write three facts about yourself, one false; everyone guesses each person's lie. |
 | 🤔 **Would You Rather** | 2–12 | Impossible choices (English or Hinglish), see the group's split; a point for siding with the majority. |
-| 😀 **Emoji Guess** | 1–12 | Decode emoji puzzles (🚂🇨🇭💑 = DDLJ): Bollywood, Hollywood and phrases. Guess in chat; letters appear as hints. |
+| 😀 **Emoji Guess** | 1–12 | Decode emojis (☀️👓 = Sunglasses!): movies, food, places, word combos and phrases. Hints unlock as time passes: category & word lengths → 💡 a clue → first letters → more letters. Easy mode: pick from 4; or type it. |
 | 🙋 **Never Have I Ever** | 2–12 | Answer secretly, then the big reveal of who has. Each "I have" is a point; the wildest life wins. |
 | 👉 **Most Likely To** | 3–12 | Vote for a friend; score a point when you vote with the majority. |
 
